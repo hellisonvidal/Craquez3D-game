@@ -48,7 +48,7 @@ namespace Craquez
         /// <summary>Sorteia e aplica um formato de rosto na cabeça e nos cabelos 3D; devolve a descrição (para o HUD).</summary>
         public static string Aplicar(GameObject go, System.Random rng)
         {
-            int playerId = go.GetInstanceID();
+            int playerId = go.GetEntityId();
             SkinnedMeshRenderer smr = null;
             var hairs = new List<SkinnedMeshRenderer>();
             foreach (var x in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -64,9 +64,9 @@ namespace Craquez
 
             // 1. Obtém ou cria a geometria base única para este jogador
             Mesh baseMesh;
+            HeadFrame frame = default;
             if (!playerBaseMesh.TryGetValue(playerId, out baseMesh))
             {
-                HeadFrame frame;
                 Mesh shaped = BuildHead(smr, anim, go.transform, out frame);
                 if (shaped != null)
                 {
