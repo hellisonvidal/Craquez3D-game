@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.6] — 2026-11-28
+
+- **Correção de compilação (`FaceShapes.cs`):** corrigido erro CS0619 — `GetEntityId()` retorna `EntityId` struct, não `int`; dicionário de cache por jogador agora usa `EntityId` diretamente como chave.
+
 ## [1.9.5] — 2026-11-28
 
 - **Correção de compilação (`FaceShapes.cs`):** corrigidos erros CS0619 (GetInstanceID obsoleto → GetEntityId) e CS0103 (variável `frame` fora de escopo) que impediam o build no Unity 6 batchmode.
