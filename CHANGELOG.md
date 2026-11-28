@@ -2,6 +2,20 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.3] — 2026-11-28
+
+- **Controles de tela unificados (`TouchControls.cs`):** layout único eFootball com **os mesmos botões tanto com a bola quanto sem a bola**:
+  - **Com a bola (Ataque):** CHUTE (inf. dir) | PASSE (esq) | ENFIADA (topo) | CORRER (dir/topo)
+  - **Sem a bola (Defesa):** BOTE/PRESSÃO (inf. dir) | PRESSÃO/CERCAR (esq) | TROCAR (topo) | CORRER (dir/topo)
+  - Gestos mantidos: deslizar p/ cima no CHUTE = CAVADINHA (ataque) / SAÍDA GOLEIRO (defesa); deslizar p/ baixo = COLOCADO; deslizar p/ cima no PASSE = CRUZAR/ALTO (ataque) / CERCAR (defesa); deslizar p/ cima na ENFIADA = COBERTURA; toque duplo em CORRER = ADIANTADA/FINTA.
+- **Câmera Estádio renomeada e nova versão próxima (`CameraRig.cs`):**
+  - `Estadio` → **Estádio Panorâmica** (remove referências EA FC / eFootball, nome próprio)
+  - Nova `EstadioProximo` (**Estádio Próxima**): mesma tribuna central, mas mais baixa (16–18 m) e mais perto do campo (distância lateral ~10–12 m), FOV 48–62° → visão tática com mais detalhes dos jogadores.
+  - Nomes padronizados em PT-BR: "Atrás do Atacante", "Dinâmica (baixa)", "Transmissão TV", "Lateral Próxima (2 lados)", "Aérea", "Atrás do Gol", "Goleiro", "Visão do Jogador", "Comemoração".
+- **Revisão de física (`BallPhysics.cs`, `PlayerController.cs`, `GoalkeeperAI.cs`):**
+  - Contato jogador-jogador: separação por cápsulas com massa real, troca de momentum bilateral (choque parcialmente inelástico), tratamento de jogador caído (desvio suave sem empurrar), notificação de trombada (`OnBodyContact`).
+  - Defesas do goleiro: esfera de interceptação das luvas (CCD segment-sphere + palmas individuais + tronco/pés), seleção automática de quadrante (GK_Catch, GK_FootSave, Dive_Low/Mid/High, GK_Salto/GK_Soco), encaixe no GK_CatchSocket com quality dinâmica (distância, stretch, umidade, rotação da bola), espalmada direcionada para laterais/linha de fundo (nunca centro da área), redução de energia 50–70%, regra dos 8 s e recuo com pé (forbidHands).
+
 ## [1.9.2] — 2026-11-28
 
 - **Geometrias de cabeça únicas por jogador (`FaceShapes.cs`):** cada atleta agora recebe uma geometria base procedural única (faceWidth ±6%, faceHeight ±5%, chinDepth ±2 cm, noseScale ±7,5%, cheekFullness ±3%, jawAngle ±4%, foreheadDepth ±1,5%, earAngle ±5%) combinada com os 9 blend shapes de traços faciais existentes → variação visual massiva sem necessidade de múltiplos FBXs.

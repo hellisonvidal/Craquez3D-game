@@ -283,56 +283,80 @@ namespace Craquez
 
             if (matchMode)
             {
-                // Botão principal inferior direito: CHUTE (ataque) / CARRINHO (defesa)
+                // ==================== LAYOUT UNIFICADO: MESMOS BOTÕES COM E SEM A BOLA ====================
+                // Com a bola (Ataque):     CHUTE (inf. dir) | PASSE (esq) | ENFIADA (topo) | CORRER (dir/topo)
+                // Sem a bola (Defesa):     BOTE/PRESSÃO (inf. dir) | PRESSÃO/CERCAR (esq) | TROCAR (topo) | CORRER (dir/topo)
+                // Deslizar p/ cima no CHUTE = CAVADINHA (ataque) / SAÍDA GOLEIRO (defesa)
+                // Deslizar p/ baixo no CHUTE = COLOCADO (ataque)
+                // Deslizar p/ cima no PASSE = CRUZAR/ALTO (ataque) / CERCAR (defesa)
+                // Deslizar p/ cima na ENFIADA = COBERTURA (ataque)
+                // Toque duplo em CORRER = ADIANTADA/FINTA
+
+                bool hasBall = liveAtk; // Em matchMode, liveAtk indica se o time do usuário tem a bola
+
+                // Botão principal inferior direito: CHUTE (ataque) / BOTE/PRESSÃO (defesa)
                 if (btnBottomRight.held)
                 {
-                    if (ButtonAttacking(btnBottomRight))
+                    if (hasBall)
                     {
+                        // ATAQUE: CHUTE
                         InputBridge.VirtualShoot = true;
-                        if (btnBottomRight.swipe == SwipeDir.Down) InputBridge.VirtualSkill = true; // R1 + Chute = Colocado
-                        else if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualKnock = true; // L1 + Chute = Cavadinha
+                        if (btnBottomRight.swipe == SwipeDir.Down) InputBridge.VirtualSkill = true; // COLOCADO
+                        else if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualKnock = true; // CAVADINHA
                     }
                     else
                     {
+                        // DEFESA: BOTE (tap) / PRESSÃO (segurar) / SAÍDA GOLEIRO (swipe up)
                         if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualKeeperRush = true;
-                        else InputBridge.VirtualSlide = true;
+                        else { InputBridge.VirtualPressure = true; InputBridge.VirtualLow = true; }
                     }
                 }
-                // Botão esquerdo: PASSE (ataque) / PRESSÃO (defesa)
+
+                // Botão esquerdo: PASSE (ataque) / PRESSÃO+CERCAR (defesa)
                 if (btnLeft.held)
                 {
-                    if (ButtonAttacking(btnLeft))
+                    if (hasBall)
                     {
-                        if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualCross = true;
-                        else { InputBridge.VirtualPass = true; InputBridge.VirtualLow = true; }
+                        // ATAQUE: PASSE
+                        if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualCross = true; // CRUZAR/ALTO
+                        else { InputBridge.VirtualPass = true; InputBridge.VirtualLow = true; } // PASSE RASTEIRO
                     }
                     else
                     {
+                        // DEFESA: PRESSÃO (tap) / CERCAR/MATCH-UP (swipe up)
                         if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualMatchUp = true;
                         else { InputBridge.VirtualPressure = true; InputBridge.VirtualLow = true; }
                     }
                 }
-                // Botão topo: ENFIADA (ataque) / TROCAR (defesa)
+
+                // Botão topo: ENFIADA (ataque) / TROCAR JOGADOR (defesa)
                 if (btnTop.held)
                 {
-                    if (ButtonAttacking(btnTop))
+                    if (hasBall)
                     {
+                        // ATAQUE: ENFIADA
                         InputBridge.VirtualThroughBall = true;
                         InputBridge.VirtualChip = true;
-                        if (btnTop.swipe == SwipeDir.Up) InputBridge.VirtualLoftedThrough = true;
+                        if (btnTop.swipe == SwipeDir.Up) InputBridge.VirtualLoftedThrough = true; // COBERTURA
                     }
                     else
                     {
+                        // DEFESA: TROCAR CURSOR
                         InputBridge.VirtualSwitch = true;
                         InputBridge.VirtualKnock = true;
                     }
                 }
+
+                // Botão direita/topo: CORRER (Dash) - IGUAL EM AMBOS
+                // Toque duplo em CORRER já detectado acima (skillPulseUntil)
             }
             else if (goalkeeperMode)
             {
-                InputBridge.VirtualShoot = btnBottomRight.held;
-                InputBridge.VirtualFinesse = btnLeft.held;
-                InputBridge.VirtualChip = btnTop.held;
+                // MODO GOLEIRO (Treino)
+                InputBridge.VirtualShoot = btnBottomRight.held;    // MERGULHAR
+                InputBridge.VirtualFinesse = btnLeft.held;        // DEFESA
+                InputBridge.VirtualChip = btnTop.held;            // SALTAR
+                // CORRER = SAIR DO GOL
             }
             else
             {

@@ -8,25 +8,26 @@ namespace Craquez
     /// </summary>
     public class CameraRig : MonoBehaviour
     {
-        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10 }
+        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10, EstadioProximo = 11 }
 
-        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol, Modo.VisaoJogador };
-        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
-        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.VisaoJogador, Modo.Aerea, Modo.Dinamica };
+        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol, Modo.VisaoJogador };
+        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.EstadioProximo, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
+        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.EstadioProximo, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.VisaoJogador, Modo.Aerea, Modo.Dinamica };
 
         public static string Nome(Modo m)
         {
             switch (m)
             {
-                case Modo.Estadio: return "Estádio Ampla (EA / eFootball)";
-                case Modo.AtrasDoJogador: return "Atrás do atacante";
+                case Modo.Estadio: return "Estádio Panorâmica";
+                case Modo.EstadioProximo: return "Estádio Próxima";
+                case Modo.AtrasDoJogador: return "Atrás do Atacante";
                 case Modo.Dinamica: return "Dinâmica (baixa)";
                 case Modo.TV: return "Transmissão TV";
-                case Modo.LateralProxima: return "Lateral próxima (2 lados)";
+                case Modo.LateralProxima: return "Lateral Próxima (2 lados)";
                 case Modo.Aerea: return "Aérea";
-                case Modo.AtrasDoGol: return "Atrás do gol";
+                case Modo.AtrasDoGol: return "Atrás do Gol";
                 case Modo.Goleiro: return "Goleiro";
-                case Modo.VisaoJogador: return "Visão do jogador";
+                case Modo.VisaoJogador: return "Visão do Jogador";
                 case Modo.Comemoracao: return "Comemoração";
                 default: return "Menu";
             }
@@ -140,6 +141,25 @@ namespace Craquez
                         // Garante abertura horizontal >= ~73° em 16:9 (mostrando os dois lados do campo com clareza)
                         float baseV = 2f * Mathf.Atan(0.735f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
                         fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.2f, boxFactor), 41f, 54f);
+                        break;
+                    }
+                case Modo.EstadioProximo:
+                    {
+                        // Estádio Próxima: versão mais aproximada da panorâmica
+                        // Mesma tribuna central, mas mais baixa e mais perto da ação
+                        // Ideal para quem quer ver detalhes dos jogadores sem perder a visão tática do campo
+                        float leadX = bp.x + ballLead.x * 0.85f + peek.x * 9f;
+                        float leadZ = bp.z + ballLead.z * 0.55f + peek.y * 5f;
+                        float boxFactor = Mathf.InverseLerp(22f, 47f, Mathf.Abs(bp.x));
+                        float camX = Mathf.Clamp(leadX * 0.44f, -21.5f, 21.5f);
+                        float lookX = Mathf.Clamp(leadX * 0.64f, -32.5f, 32.5f);
+                        float lookZ = Mathf.Clamp(leadZ * 0.30f, -8.5f, 9.5f) + 1.4f;
+                        // Mais perto e mais baixo que a panorâmica
+                        pos = new Vector3(camX, Mathf.Lerp(18.5f, 16.5f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(12.5f, 10.5f, boxFactor));
+                        look = new Vector3(lookX, 0.55f, lookZ);
+                        float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
+                        float baseV2 = 2f * Mathf.Atan(0.85f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV2, baseV2 - 3f, boxFactor), 48f, 62f);
                         break;
                     }
                 case Modo.TV when matchMode:
