@@ -2,6 +2,17 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.2] — 2026-11-28
+
+- **Geometrias de cabeça únicas por jogador (`FaceShapes.cs`):** cada atleta agora recebe uma geometria base procedural única (faceWidth ±6%, faceHeight ±5%, chinDepth ±2 cm, noseScale ±7,5%, cheekFullness ±3%, jawAngle ±4%, foreheadDepth ±1,5%, earAngle ±5%) combinada com os 9 blend shapes de traços faciais existentes → variação visual massiva sem necessidade de múltiplos FBXs.
+- **Qualidade dos uniformes elevada (`uniformes.py`, `ajustar_uniformes.py`):**
+  - Resolução das texturas de uniforme: **2048 → 4096** (4× mais pixels)
+  - Formato de saída: **JPG → PNG** (sem perdas, sem artefatos de compressão)
+  - Resolução dos visuais (Resources/Visuais): **1024 → 2048** (2× mais qualidade)
+  - Remapeamento UV automático via **Smart UV Project** após ajustes de malha (ângulo 66°, margem 0.02, peso de área 0.5) → bordas limpas, sem estiramento
+  - Referências de textura convertidas para PNG sem perdas
+- **Referências em `tools/uniformes_ref/`:** `A_Casa_ref.jpg` e `Tecido_Fabric026_NormalGL.jpg` convertidos para PNG (conversão manual necessária para builds).
+
 ## [1.9.1] — 2026-11-28
 
 - **Correção de erros de compilação em `PlayerController`:** adicionados os campos ausentes `fallStartedAt`, `hurtGetUpAt`, `staggerUntil` e `freadaCooldown` (referenciados em `Teleport()`, `Update()`, `Fall()`, `Stagger()` e na propriedade `Staggered`); removidas declarações duplicadas desses campos no final e no meio da classe que causariam erro `CS0101` ("already defines a member called..."). O código agora compila sem erros.
