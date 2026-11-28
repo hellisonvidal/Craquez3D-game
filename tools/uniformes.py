@@ -46,6 +46,16 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+def _load_image(path, size):
+    """Carrega imagem com fallback para .jpg se .png não existir."""
+    if os.path.exists(path):
+        return Image.open(path).convert('RGB').resize(size, Image.LANCZOS)
+    # fallback para .jpg
+    jpg_path = path.replace('.png', '.jpg')
+    if os.path.exists(jpg_path):
+        return Image.open(jpg_path).convert('RGB').resize(size, Image.LANCZOS)
+    raise FileNotFoundError(f"Imagem não encontrada: {path} nem {jpg_path}")
+
 def corpo(npz, ref, ref_normal, modelo):
     """Mapa por texel: posição 3D, osso, normais, regiões exatas das peças de roupa e sombreamento limpo."""
     d = np.load(npz)
@@ -65,8 +75,9 @@ def corpo(npz, ref, ref_normal, modelo):
     NX, NY, NZ = P[..., 4], P[..., 5], P[..., 6]
     bone = lambda *ns: np.isin(B, [nomes.index(n) for n in ns if n in nomes])
 
-    R = np.asarray(Image.open(ref).convert('RGB').resize((N, N), Image.LANCZOS)).astype(np.float32) / 255
-    Nb = np.asarray(Image.open(ref_normal).convert('RGB').resize((N, N), Image.LANCZOS)).astype(np.float32) / 255
+    size = (N, N)
+    R = np.asarray(_load_image(ref, size)).astype(np.float32) / 255
+    Nb = np.asarray(_load_image(ref_normal, size)).astype(np.float32) / 255
     nb = Nb * 2.0 - 1.0
 
     zq, zj, zt, zo = J['LeftUpLeg'][2], J['LeftLeg'][2], J['LeftFoot'][2], J['LeftArm'][2]
