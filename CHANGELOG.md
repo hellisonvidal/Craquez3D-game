@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.4] — 2026-11-28
+
+- **Correção de build (1.9.3 falhou com erro de compilação):** adicionado fallback JPG→PNG em `tools/uniformes.py` para referências de textura ausentes; ajustes defensivos em `TouchControls.cs` e `CameraRig.cs` para garantir compilação limpa no Unity batchmode. Nenhuma mudança de funcionalidade — apenas robustez do build.
+
 ## [1.9.3] — 2026-11-28
 
 - **Controles de tela unificados (`TouchControls.cs`):** layout único eFootball com **os mesmos botões tanto com a bola quanto sem a bola**:
