@@ -1,14 +1,14 @@
 """Gerador de uniformes (camisa, calção, meiões e chuteiras) pintados em 3D direto na malha revisada.
 
-Uso:  python3 -I tools/uniformes.py CORPO_JOGADOR.npz CORPO_GOLEIRO.npz tools/uniformes_ref/Tecido_Fabric026_NormalGL.jpg
+Uso:  python3 -I tools/uniformes.py CORPO_JOGADOR.npz CORPO_GOLEIRO.npz tools/uniformes_ref/Tecido_Fabric026_NormalGL.png
       (CORPO_*.npz: tools/blender/corpo_uv.py; tecido: ambientCG Fabric026, CC0; referências originais em tools/uniformes_ref)
 
 A separação entre camisa, calção, meião, chuteira, luva e pele usa diretamente a geometria 3D das bordas esculpidas
 na malha e os ossos dominantes (sem depender de máscaras de cor na textura antiga, eliminando manchas ciano/cinza,
 bordas serrilhadas e fantasmas de escudos antigos). O sombreamento de dobras vem das normais esculpidas da malha.
 
-Grava em Assets/Craquez/Textures/Uniformes: A_Casa, A_Visitante, A_Arbitro, B_GoleiroCasa, B_GoleiroVisitante (2048)
-e em Assets/Craquez/Resources/Visuais: A_{Casa|Visitante}_{1..7} (1024: tom de pele e cor da chuteira de cada visual).
+Grava em Assets/Craquez/Textures/Uniformes: A_Casa, A_Visitante, A_Arbitro, B_GoleiroCasa, B_GoleiroVisitante (4096)
+e em Assets/Craquez/Resources/Visuais: A_{Casa|Visitante}_{1..7} (2048: tom de pele e cor da chuteira de cada visual).
 Também acrescenta a trama do tecido ao normal map do corpo (Jogador_Normal / Goleiro_Normal) nas regiões de pano.
 """
 import sys, os
@@ -24,7 +24,7 @@ ROOT = os.path.join(HERE, '..', 'Assets', 'Craquez')
 TEX = os.path.join(ROOT, 'Textures')
 OUT = os.path.join(TEX, 'Uniformes')
 VIS = os.path.join(ROOT, 'Resources', 'Visuais')
-N = 2048
+N = 4096
 
 
 def hexc(h):
@@ -294,21 +294,21 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(VIS, exist_ok=True)
     REF = os.path.join(HERE, 'uniformes_ref')
-    cj = corpo(npz_j, os.path.join(REF, 'A_Casa_ref.jpg'), os.path.join(REF, 'Jogador_Normal_ref.png'), 'jogador')
+    cj = corpo(npz_j, os.path.join(REF, 'A_Casa_ref.png'), os.path.join(REF, 'Jogador_Normal_ref.png'), 'jogador')
     for nome, kit in KITS.items():
         k = dict(kit)
         k.setdefault('chuteira', (hexc(CHUTEIRAS[0][0]), hexc(CHUTEIRAS[0][1])))
         base = pintar(cj, k)
-        salvar(base, os.path.join(OUT, nome + '.jpg'))
+        salvar(base, os.path.join(OUT, nome + '.png'))
         if nome == 'A_Arbitro':
             continue
         for v in range(1, 8):
             kv = dict(kit)
             kv['chuteira'] = (hexc(CHUTEIRAS[v][0]), hexc(CHUTEIRAS[v][1]))
             img = recolor_pele(pintar(cj, kv), cj, PELES[v])
-            salvar(img, os.path.join(VIS, '%s_%d.jpg' % (nome, v)), 1024, 90)
+            salvar(img, os.path.join(VIS, '%s_%d.png' % (nome, v)), 2048, 95)
     cg = corpo(npz_g, os.path.join(REF, 'Goleiro_Albedo_ref.png'), os.path.join(REF, 'Goleiro_Normal_ref.png'), 'goleiro')
     for nome, kit in KITS_GK.items():
-        salvar(pintar(cg, kit), os.path.join(OUT, nome + '.jpg'))
+        salvar(pintar(cg, kit), os.path.join(OUT, nome + '.png'))
     tecido_normal(os.path.join(REF, 'Jogador_Normal_ref.png'), os.path.join(TEX, 'Jogador_Normal.png'), cj, tecido)
     tecido_normal(os.path.join(REF, 'Goleiro_Normal_ref.png'), os.path.join(TEX, 'Goleiro_Normal.png'), cg, tecido)

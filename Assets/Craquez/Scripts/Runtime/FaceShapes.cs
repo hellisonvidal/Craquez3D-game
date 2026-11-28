@@ -9,6 +9,8 @@ namespace Craquez
     /// uma combinação: maxilar largo/fino, queixo longo/curto, nariz grande, bochechas cheias, testa alta,
     /// orelhas de abano e rosto comprido. Como os cabelos 3D acompanham exatamente o mesmo campo espacial
     /// da cabeça, o crânio nunca atravessa cortes curtos/raspados na testa ou nas têmporas.
+    ///
+    /// NOVO: Gera uma geometria base única por jogador (offset procedural) + blend shapes de traços faciais.
     /// </summary>
     public static class FaceShapes
     {
@@ -28,6 +30,8 @@ namespace Craquez
             public float chin, U, noseX, noseZ, mx;
         }
 
+        // Cache por jogador (instância) para geometria base única
+        static readonly Dictionary<int, Mesh> playerBaseMesh = new Dictionary<int, Mesh>();
         static readonly Dictionary<Mesh, Mesh> cache = new Dictionary<Mesh, Mesh>();
         static readonly Dictionary<Mesh, HeadFrame> frames = new Dictionary<Mesh, HeadFrame>();
 
@@ -35,13 +39,16 @@ namespace Craquez
         public static void Limpar()
         {
             foreach (var m in cache.Values) if (m != null) Object.Destroy(m);
+            foreach (var m in playerBaseMesh.Values) if (m != null) Object.Destroy(m);
             cache.Clear();
             frames.Clear();
+            playerBaseMesh.Clear();
         }
 
         /// <summary>Sorteia e aplica um formato de rosto na cabeça e nos cabelos 3D; devolve a descrição (para o HUD).</summary>
         public static string Aplicar(GameObject go, System.Random rng)
         {
+            int playerId = go.GetInstanceID();
             SkinnedMeshRenderer smr = null;
             var hairs = new List<SkinnedMeshRenderer>();
             foreach (var x in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -54,26 +61,29 @@ namespace Craquez
             if (smr == null || smr.sharedMesh == null || anim == null || !anim.isHuman) return "";
 
             Mesh src = smr.sharedMesh;
-            Mesh m;
-            HeadFrame frame;
-            if (!cache.TryGetValue(src, out m))
+
+            // 1. Obtém ou cria a geometria base única para este jogador
+            Mesh baseMesh;
+            if (!playerBaseMesh.TryGetValue(playerId, out baseMesh))
             {
-                m = BuildHead(smr, anim, go.transform, out frame);
-                cache[src] = m;
-                frames[src] = frame;
-                if (m != null)
+                HeadFrame frame;
+                Mesh shaped = BuildHead(smr, anim, go.transform, out frame);
+                if (shaped != null)
                 {
-                    cache[m] = m;
-                    frames[m] = frame;
+                    baseMesh = ApplyBaseVariation(shaped, frame, rng);
+                    playerBaseMesh[playerId] = baseMesh;
+                    cache[src] = baseMesh;
+                    frames[src] = frame;
+                    if (baseMesh != null) { cache[baseMesh] = baseMesh; frames[baseMesh] = frame; }
                 }
             }
             else
             {
-                frames.TryGetValue(src, out frame);
+                frames.TryGetValue(baseMesh, out frame);
             }
 
-            if (m == null || m.blendShapeCount < Nomes.Length) return "";
-            smr.sharedMesh = m;
+            if (baseMesh == null || baseMesh.blendShapeCount < Nomes.Length) return "";
+            smr.sharedMesh = baseMesh;
             for (int k = 0; k < Nomes.Length; k++) smr.SetBlendShapeWeight(k, 0f);
 
             // Propaga o mesmo conjunto de blend shapes para os cabelos 3D deste modelo (cacheados por malha)
@@ -289,6 +299,85 @@ namespace Craquez
                 }
                 res.AddBlendShapeFrame(Nomes[s], 100f, deltas, null, null);
             }
+            return res;
+        }
+
+        /// <summary>
+        /// Aplica variação procedural única na geometria base da cabeça (antes dos blend shapes de traços).
+        /// Cada jogador recebe uma combinação aleatória de: largura do rosto, altura da testa, projeção do queixo,
+        /// largura do nariz, formato das bochechas, ângulo da mandíbula.
+        /// </summary>
+        static Mesh ApplyBaseVariation(Mesh baseMesh, HeadFrame f, System.Random rng)
+        {
+            if (baseMesh == null) return null;
+            Vector3[] v = baseMesh.vertices;
+            int n = v.Length;
+            var res = Object.Instantiate(baseMesh);
+            res.name = baseMesh.name + "_BaseUnica";
+
+            // Parâmetros de variação base (únicos por jogador, aplicados uma vez)
+            float faceWidth = 1f + (float)(rng.NextDouble() * 0.12 - 0.06f);      // ±6% largura
+            float faceHeight = 1f + (float)(rng.NextDouble() * 0.10 - 0.05f);      // ±5% altura
+            float chinDepth = (float)(rng.NextDouble() * 0.04 - 0.02f);            // ±2cm queixo
+            float noseScale = 1f + (float)(rng.NextDouble() * 0.15 - 0.075f);      // ±7.5% nariz
+            float cheekFullness = (float)(rng.NextDouble() * 0.06 - 0.03f);        // ±3% bochechas
+            float jawAngle = (float)(rng.NextDouble() * 0.08 - 0.04f);             // ±4% ângulo mandíbula
+            float foreheadDepth = (float)(rng.NextDouble() * 0.03 - 0.015f);       // ±1.5% testa
+            float earAngle = (float)(rng.NextDouble() * 0.10 - 0.05f);             // ±5% orelhas
+
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 d = v[i] - f.hp;
+                float lx = Vector3.Dot(d, f.right);
+                float ly = Vector3.Dot(d, f.up);
+                float lz = Vector3.Dot(d, f.fwd);
+                float wh = 1f; // peso uniforme para variação base (não depende de peso de osso)
+
+                float x = lx / f.U;
+                float y = (ly - f.chin) / f.U;
+                float z = (lz - f.noseZ) / f.U;
+                float absX = Mathf.Abs(x);
+
+                Vector3 delta = Vector3.zero;
+
+                // Largura do rosto (escala em X)
+                delta += f.right * lx * (faceWidth - 1f);
+
+                // Altura do rosto (escala em Y)
+                delta += f.up * (ly - f.chin) * (faceHeight - 1f);
+
+                // Projeção/profundidade do queixo (região inferior frontal)
+                float chinMask = Smooth(0f, 0.25f, y) * Smooth(0.12f, 0.0f, absX);
+                delta += f.fwd * chinDepth * chinMask * f.U;
+
+                // Escala do nariz (região central média)
+                float noseMask = Mathf.Exp(-(x * x + (y - 0.47f) * (y - 0.47f) * 0.6f) / (0.09f * 0.9f)) * Smooth(-0.15f, -0.03f, z);
+                delta += (f.right * lx + f.up * (ly - 0.47f * f.U) + f.fwd * (lz - f.noseZ)) * (noseScale - 1f) * noseMask;
+
+                // Bochechas (lados médios)
+                float cheekMask = Smooth(0.22f, 0.32f, y) * (1f - Smooth(0.45f, 0.55f, y)) * Smooth(0.1f, 0.2f, absX);
+                delta += f.right * Mathf.Sign(lx) * cheekFullness * cheekMask * f.U;
+
+                // Ângulo da mandíbula (transição queixo-maxilar)
+                float jawMask = Smooth(0.25f, 0.5f, y) * (1f - Smooth(0.6f, 0.8f, absX));
+                delta += f.right * lx * jawAngle * jawMask;
+
+                // Testa (região superior)
+                float foreheadMask = Smooth(0.7f, 0.85f, y) * (1f - Smooth(0.9f, 1.0f, absX));
+                delta += f.up * foreheadDepth * foreheadMask * f.U;
+
+                // Orelhas (laterais médias-altas)
+                float earMask = Smooth(f.mx * 0.82f, f.mx * 0.96f, absX) * Smooth(0.36f, 0.44f, y) * (1f - Smooth(0.6f, 0.68f, y));
+                delta += f.right * Mathf.Sign(lx) * earAngle * earMask * f.U;
+
+                if (delta.sqrMagnitude > 1e-8f)
+                {
+                    v[i] += delta;
+                }
+            }
+            res.vertices = v;
+            res.RecalculateNormals();
+            res.RecalculateBounds();
             return res;
         }
     }
