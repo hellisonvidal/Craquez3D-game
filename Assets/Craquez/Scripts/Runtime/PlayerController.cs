@@ -143,8 +143,10 @@ namespace Craquez
         // Quedas, contusões e carrinho
         bool fallen;
         float fallUntil, getUpUntil, slideUntil, slideStart;
+        float fallStartedAt = -1f, hurtGetUpAt = -1f, staggerUntil = 0f;
         bool hurt, slideTouched;
         Vector3 slideDir;
+        float freadaCooldown = 0f;
         FootGrounder grounder;
         static readonly Collider[] overlapBuf = new Collider[16];
         readonly System.Collections.Generic.Dictionary<Collider, float> lastContact = new System.Collections.Generic.Dictionary<Collider, float>();
@@ -880,7 +882,7 @@ namespace Craquez
 
         // finta/pedalada em andamento: direção e instante em que a bola sai para o lado
         Vector3 cutDir;
-        float cutAt = -1f, freadaCooldown;
+        float cutAt = -1f;
 
         /// <summary>Bola e corpo saem juntos na direção do drible (corte, ou o fim da finta/pedalada).</summary>
         void ExecuteCut(Vector3 dir)
@@ -1463,9 +1465,6 @@ namespace Craquez
             }
             if (grounder != null) grounder.grounding = !fallen && Time.time >= getUpUntil && !Sliding;
         }
-        float fallStartedAt = -1f;
-        float hurtGetUpAt = -1f;
-        float staggerUntil;
         public bool Staggered { get { return Time.time < staggerUntil; } }
 
         /// <summary>Toca um estado do Animator se ele existir (ou o alternativo).</summary>

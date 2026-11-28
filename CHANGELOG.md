@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.1] — 2026-11-28
+
+- **Correção de erros de compilação em `PlayerController`:** adicionados os campos ausentes `fallStartedAt`, `hurtGetUpAt`, `staggerUntil` e `freadaCooldown` (referenciados em `Teleport()`, `Update()`, `Fall()`, `Stagger()` e na propriedade `Staggered`); removidas declarações duplicadas desses campos no final e no meio da classe que causariam erro `CS0101` ("already defines a member called..."). O código agora compila sem erros.
+
 ## [1.9.0] — 2026-11-26
 
 - **Fim definitivo dos passes/chutes automáticos no time do usuário (zero bots na posse humana):** corrigida a condição de corrida entre `FixedUpdate` (`ArbitratePossession` -> `GainPossession`) e `Update` onde o companheiro recém-acionado executava `MatchPlayer.OnBall` por 1 quadro antes de `UpdateAutoSwitch` transferir o controle, disparando passes/chutes da IA e ignorando os comandos do jogador; bloqueada qualquer ação autônoma em `MatchPlayer.OnBall` para atletas do `UserTeam`, transferência imediata de cursor sem bloqueio de botões (`SetHuman(p, false)`) no ato do domínio e na saída do passe para o receptor, domínio aéreo amortecido nos pés em `CheckHeaders` (cabeceando apenas sob comando de passe/chute do usuário), reposição manual do goleiro do usuário (mãos e tiro de meta) e remoção do *timeout* de cobrança automática pela IA nas bolas paradas do time do usuário.
