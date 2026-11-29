@@ -2,6 +2,14 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.9] — 2026-11-29
+
+- **Goleiros: tempo de reação e animações corrigidos (`GoalkeeperAI.cs`):**
+  - **Salto no momento certo:** removido o adiantamento excessivo (`t - 0.56s`) em chutes de longa distância — o goleiro agora reage puramente pelo tempo de reflexo (0.14–0.22s) e inicia o mergulho no máximo 0.10s antes da chegada da bola (era 0.14s), sincronizando a janela de extensão máxima da animação (0.35–0.45) com o impacto real.
+  - **Quadrantes ajustados aos comentários:** limite "perto do corpo" corrigido de 0.42m para **0.60m** (conforme documentação); GK_FootSave (carrinho) restrito a bolas **muito rasteiras** (< 0.35m) e muito próximas (< 0.60m lateral) — evita "defesa com os pés" durante mergulhos que devem ser de mãos.
+  - **Velocidade da animação de mergulho:** fórmula ajustada para usar o centro da janela (0.40 normalized) em vez de 0.42, alinhando melhor a extensão máxima com o TimeToImpact.
+  - **Colisão com os pés reduzida:** raio de detecção dos pés no FixedUpdate diminuído (0.26m → 0.22m + raio da bola) para priorizar interceptação de luvas/tronco sobre bloqueios acidentais de pé.
+
 ## [1.9.8] — 2026-11-29
 
 - **Física da bola aprimorada (`BallPhysics.cs`):** atrito de rolamento e deslizamento por tipo de superfície (Grama, Molhada, Encharcado, Poça) com parâmetros dedicados; damping angular no ar e no chão ajustado por superfície; transição suave para rolamento puro sem "travamento" repentino.
