@@ -2,6 +2,19 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.8] — 2026-11-29
+
+- **Física da bola aprimorada (`BallPhysics.cs`):** atrito de rolamento e deslizamento por tipo de superfície (Grama, Molhada, Encharcado, Poça) com parâmetros dedicados; damping angular no ar e no chão ajustado por superfície; transição suave para rolamento puro sem "travamento" repentino.
+- **Condução e drible mais responsivos (`PlayerController.cs`):** distância de condução (leadDist) reduzida para bola mais colada aos pés; cadência de toque adaptativa (sprint 0,25s / trote 0,22s) com variação natural ±4%; impulso do toque (touchPush) aumentado; Sharp Touch (Adiantada) mais explosiva; guia entre toques mais ágil.
+- **Passes mais precisos e naturais (`PlayerController.cs` - `ComputePass`):** passe rasteiro com backspin leve para manter a bola no chão; velocidade-alvo por distância com curva de aceleração natural; cruzamento tenso (whipped) com mais curva lateral e topspin; lançamento/passe alto com trajetória mais realista; erro direcional e de distância reduzidos.
+- **Controles estilo PlayStation / eFootball analógicos (`InputBridge.cs`):**
+  - Sprint progressivo (R2/RT): eixo analógico `SprintAxis` (0..1) para velocidade variável entre trote e sprint máximo.
+  - Cercar/Jockey progressivo (L2/LT): eixo analógico `MatchUpAxis` (0..1) para intensidade variável do match-up defensivo.
+  - Dead zones refinadas: analógico esquerdo 0,12 / direito 0,16; gatilhos 0,30 (ativação) / 0,75 (sprint total).
+  - Curva de resposta exponencial suave (pow 1,15) no movimento para controle mais natural.
+  - Novos glifos dinâmicos por tipo de controle (DualSense, DualShock, Xbox, Switch Pro, genérico).
+- **Jockey defensivo com intensidade variável (`PlayerController.cs`):** velocidade lateral proporcional à pressão no L2/LT (40%–78% do jogSpeed); aceleração e taxa de rotação (até 720°/s) escaladas pela intensidade; virada instantânea para acompanhar o atacante.
+
 ## [1.9.7] — 2026-11-28
 
 - **Correção de build Android (`ProjectSettings.asset`):** `AndroidTargetSdkVersion` corrigido de `0` (inválido) para `34` — resolvendo falha do Gradle na linha 6 do `build.gradle` gerado.
