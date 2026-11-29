@@ -29,6 +29,7 @@ namespace Craquez
         public System.Func<bool> matchHasBall;
 
         enum SwipeDir { None = 0, Up = 1, Down = 2 }
+        enum LayoutMode { Classic, Compact }
 
         class Button
         {
@@ -43,39 +44,41 @@ namespace Craquez
             public bool lockedAtk;
             public bool wasModeLocked;
             public float pressAnim;
+            public float hoverAnim;
             public Color atkColor, defColor;
         }
 
         readonly List<PointerPoint> pointers = new List<PointerPoint>();
         readonly HashSet<int> seen = new HashSet<int>();
 
-        // Diamante de 4 botões estilo eFootball Mobile Clássico
+        // Diamante de 4 botões estilo eFootball Mobile Clássico - layout ergonômico otimizado para alcance do polegar
+        // Posições baseadas em zonas de alcance natural do polegar (estudos de UX mobile)
         readonly Button btnBottomRight = new Button
         {
             trainLabel = "CHUTE", gkLabel = "MERGULHAR", atkLabel = "CHUTE", defLabel = "CARRINHO",
             atkUpHint = "▲ CAVADINHA", atkDownHint = "▼ COLOCADO", defUpHint = "▲ GOLEIRO",
-            center = new Vector2(0.18f, 0.17f), radius = 0.095f,
+            center = new Vector2(0.16f, 0.18f), radius = 0.095f,
             atkColor = UiKit.Red, defColor = new Color(0.92f, 0.35f, 0.25f)
         };
         readonly Button btnLeft = new Button
         {
             trainLabel = "RASTEIRO", gkLabel = "DEFESA", atkLabel = "PASSE", defLabel = "PRESSÃO",
             atkUpHint = "▲ CRUZAR", atkDownHint = "", defUpHint = "▲ CERCAR",
-            center = new Vector2(0.42f, 0.19f), radius = 0.084f,
+            center = new Vector2(0.38f, 0.20f), radius = 0.088f,
             atkColor = UiKit.Blue, defColor = UiKit.Green
         };
         readonly Button btnTop = new Button
         {
             trainLabel = "COLOCADO", gkLabel = "SALTAR", atkLabel = "ENFIADA", defLabel = "TROCAR",
             atkUpHint = "▲ COBERTURA", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.33f, 0.40f), radius = 0.080f,
+            center = new Vector2(0.28f, 0.39f), radius = 0.084f,
             atkColor = UiKit.Yellow, defColor = new Color(0.20f, 0.78f, 0.90f)
         };
         readonly Button btnRight = new Button
         {
             trainLabel = "CORRER", gkLabel = "SAIR", atkLabel = "CORRER", defLabel = "CORRER",
             atkUpHint = "", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.14f, 0.41f), radius = 0.082f,
+            center = new Vector2(0.12f, 0.42f), radius = 0.088f,
             atkColor = UiKit.Green, defColor = UiKit.Green
         };
         Button[] buttons;
@@ -87,10 +90,27 @@ namespace Craquez
         float lastDashTapTime = -10f;
         float skillPulseUntil = -10f;
 
-        float Scale { get { return GameSettings.EscalaControles; } }
-        Vector2 StickHome { get { float H = Screen.height; return new Vector2(H * 0.26f * Scale, H * 0.24f * Scale); } }
+        // Layout responsivo
+        float Scale { get { return GameSettings.EscalaControles * GetTabletScale(); } }
+        float GetTabletScale()
+        {
+            // Aumenta ligeiramente em tablets (aspect ratio mais quadrado)
+            float aspect = (float)Screen.width / Screen.height;
+            return aspect < 1.6f ? 1.1f : 1f;
+        }
+
+        Vector2 StickHome
+        {
+            get
+            {
+                float H = Screen.height;
+                // Posição otimizada: mais baixa para alcance do polegar esquerdo
+                return new Vector2(H * 0.22f * Scale, H * 0.22f * Scale);
+            }
+        }
+
         public bool Showing { get { return visible && !padHidden; } }
-        GUIStyle labelStyle, subStyle;
+        GUIStyle labelStyle, subStyle, hintStyle;
         int styleH;
 
         void Awake()
@@ -156,7 +176,7 @@ namespace Craquez
         }
 
         float ButtonRadius(Button b) { return b.radius * Screen.height * Scale; }
-        float StickRadius { get { return Screen.height * 0.12f * Scale; } }
+        float StickRadius { get { return Screen.height * 0.11f * Scale; } }
 
         static bool InTopHudBar(Vector2 pos)
         {
@@ -182,10 +202,10 @@ namespace Craquez
 
             bool liveAtk = IsAttackingNow();
             bool stickAlive = false;
-            foreach (var b in buttons) b.held = false;
+            foreach (var b in buttons) { b.held = false; b.hoverAnim = Mathf.MoveTowards(b.hoverAnim, 0f, Time.unscaledDeltaTime * 8f); }
             seen.Clear();
 
-            float swipeThreshold = Screen.height * 0.045f * Scale;
+            float swipeThreshold = Screen.height * 0.042f * Scale;
 
             foreach (var p in pointers)
             {
@@ -197,6 +217,7 @@ namespace Craquez
                     if (b.finger == p.id)
                     {
                         b.held = true;
+                        b.hoverAnim = Mathf.MoveTowards(b.hoverAnim, 1f, Time.unscaledDeltaTime * 10f);
                         b.curPos = p.position;
                         float dy = p.position.y - b.pressStart.y;
                         if (dy > swipeThreshold) b.swipe = SwipeDir.Up;
@@ -209,17 +230,30 @@ namespace Craquez
                 if (claimed) continue;
                 if (InTopHudBar(p.position)) continue;
 
+                // Hover detection para feedback visual
+                foreach (var b in buttons)
+                {
+                    if (b.finger == int.MinValue)
+                    {
+                        float d = Vector2.Distance(p.position, ButtonScreen(b));
+                        float r = ButtonRadius(b);
+                        if (d < r * 1.2f)
+                            b.hoverAnim = Mathf.MoveTowards(b.hoverAnim, 0.5f, Time.unscaledDeltaTime * 10f);
+                    }
+                }
+
                 Button best = null; float bestD = float.MaxValue;
                 foreach (var b in buttons)
                 {
                     if (b.finger != int.MinValue) continue;
                     float d = Vector2.Distance(p.position, ButtonScreen(b));
-                    if (d < ButtonRadius(b) * 1.45f && d < bestD) { best = b; bestD = d; }
+                    if (d < ButtonRadius(b) * 1.5f && d < bestD) { best = b; bestD = d; }
                 }
                 if (best != null)
                 {
                     best.finger = p.id;
                     best.held = true;
+                    best.hoverAnim = 1f;
                     best.pressStart = p.position;
                     best.curPos = p.position;
                     best.swipe = SwipeDir.None;
@@ -233,7 +267,8 @@ namespace Craquez
                     }
                     continue;
                 }
-                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.48f && p.position.y < Screen.height * 0.84f)
+                // Área do analógico expandida e mais acessível
+                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.5f && p.position.y < Screen.height * 0.82f)
                 {
                     stickFinger = p.id; stickPos = p.position; stickAlive = true; stickSprint = false;
                     stickOrigin = GameSettings.Joystick == ModoJoystick.Fixo ? StickHome : p.position;
@@ -273,7 +308,7 @@ namespace Craquez
                 move = m > dead ? d.normalized * Mathf.Pow(Mathf.Clamp01((m - dead) / (0.85f - dead)), 0.8f) : Vector2.zero;
             }
             float dt = Time.unscaledDeltaTime;
-            foreach (var b in buttons) b.pressAnim = Mathf.MoveTowards(b.pressAnim, b.held ? 1f : 0f, dt * 12f);
+            foreach (var b in buttons) b.pressAnim = Mathf.MoveTowards(b.pressAnim, b.held ? 1f : 0f, dt * 14f);
 
             ClearVirtual();
             InputBridge.VirtualMove = move;
@@ -376,7 +411,12 @@ namespace Craquez
         public bool Covers(Vector2 screenPos)
         {
             if (!Showing) return false;
-            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.45f) return true;
+            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.5f) return true;
+            // Analógico
+            float R = StickRadius;
+            Vector2 o = stickFinger != int.MinValue ? stickOrigin : StickHome;
+            Vector2 og = new Vector2(o.x, Screen.height - o.y);
+            if (Vector2.Distance(screenPos, og) < R * 1.2f) return true;
             return false;
         }
 
@@ -384,6 +424,7 @@ namespace Craquez
         {
             if (!Showing) return;
             float H = Screen.height;
+            float W = Screen.width;
             if (labelStyle == null || styleH != Screen.height)
             {
                 styleH = Screen.height;
@@ -392,17 +433,23 @@ namespace Craquez
                     font = Compat.DefaultFont(),
                     alignment = TextAnchor.MiddleCenter,
                     fontStyle = FontStyle.Bold,
-                    fontSize = Mathf.RoundToInt(H * 0.022f),
+                    fontSize = Mathf.RoundToInt(H * 0.021f),
                     wordWrap = false,
                     clipping = TextClipping.Overflow
                 };
                 subStyle = new GUIStyle(labelStyle)
                 {
-                    fontSize = Mathf.RoundToInt(H * 0.014f),
+                    fontSize = Mathf.RoundToInt(H * 0.013f),
+                    fontStyle = FontStyle.Normal
+                };
+                hintStyle = new GUIStyle(labelStyle)
+                {
+                    fontSize = Mathf.RoundToInt(H * 0.011f),
+                    fontStyle = FontStyle.Normal
                 };
             }
 
-            // Analógico esquerdo
+            // Analógico esquerdo - visual aprimorado
             float R = StickRadius;
             Vector2 o = stickFinger != int.MinValue ? stickOrigin : StickHome;
             Vector2 k = o;
@@ -412,46 +459,106 @@ namespace Craquez
                 k = o + Vector2.ClampMagnitude(dk, R);
             }
             Vector2 og = new Vector2(o.x, H - o.y), kg = new Vector2(k.x, H - k.y);
-            float act = stickFinger != int.MinValue ? 1f : 0.55f;
-            UiKit.Disc(og, R, new Color(0.02f, 0.05f, 0.14f, 0.35f * act));
-            UiKit.RingAt(og, R, new Color(1f, 1f, 1f, 0.35f * act));
-            UiKit.RingAt(og, R * 0.62f, new Color(1f, 1f, 1f, 0.12f * act));
-            if (GameSettings.CorrerNoAnalogico)
-                UiKit.RingAt(og, R * 1.12f, stickSprint ? UiKit.A(UiKit.Green, 0.95f) : new Color(1f, 1f, 1f, 0.1f * act));
-            UiKit.Disc(kg, R * 0.42f, new Color(1f, 1f, 1f, 0.75f * act));
-            UiKit.RingAt(kg, R * 0.42f, UiKit.A(UiKit.Cyan, 0.9f * act));
+            float act = stickFinger != int.MinValue ? 1f : 0.45f;
 
-            // 4 botões eFootball à direita
+            // Sombra da base
+            UiKit.Disc(og + new Vector2(0f, R * 0.08f), R * 1.06f, new Color(0f, 0f, 0f, 0.25f * act));
+            // Base do analógico
+            UiKit.Disc(og, R, new Color(0.02f, 0.05f, 0.14f, 0.4f * act));
+            // Anel externo
+            UiKit.RingAt(og, R, new Color(1f, 1f, 1f, 0.35f * act));
+            // Anel médio (zona de sprint)
+            if (GameSettings.CorrerNoAnalogico)
+                UiKit.RingAt(og, R * 0.65f, new Color(1f, 1f, 1f, 0.1f * act));
+            // Anel de sprint (borda externa)
+            if (GameSettings.CorrerNoAnalogico)
+                UiKit.RingAt(og, R * 1.12f, stickSprint ? UiKit.A(UiKit.Green, 0.9f) : new Color(1f, 1f, 1f, 0.08f * act));
+            // Stick (knob) com sombra
+            UiKit.Disc(kg + new Vector2(0f, R * 0.06f), R * 0.4f, new Color(0f, 0f, 0f, 0.3f * act));
+            UiKit.Disc(kg, R * 0.4f, new Color(1f, 1f, 1f, 0.85f * act));
+            UiKit.RingAt(kg, R * 0.4f, UiKit.A(UiKit.Cyan, 0.95f * act));
+            // Indicador de direção quando ativo
+            if (stickFinger != int.MinValue)
+            {
+                Vector2 dir = (kg - og).normalized;
+                Vector2 tip = og + dir * R * 0.72f;
+                UiKit.RingAt(tip, R * 0.15f, UiKit.A(UiKit.Cyan, 0.7f * act));
+            }
+
+            // 4 botões eFootball à direita - layout em diamante ergonômico
             foreach (var b in buttons)
             {
                 bool atk = ButtonAttacking(b);
                 Color baseCol = (!matchMode || atk) ? b.atkColor : b.defColor;
                 Vector2 c = ButtonScreen(b);
                 Vector2 g = new Vector2(c.x, H - c.y);
+
+                // Offset visual durante swipe
                 if (b.held && b.swipe != SwipeDir.None)
-                    g.y += (b.swipe == SwipeDir.Up ? -1f : 1f) * H * 0.012f;
+                    g.y += (b.swipe == SwipeDir.Up ? -1f : 1f) * H * 0.01f;
 
-                float r = ButtonRadius(b) * (1f - 0.07f * b.pressAnim);
-                UiKit.Disc(g + new Vector2(0f, r * 0.08f), r * 1.04f, new Color(0f, 0f, 0f, 0.32f));
-                Color fill = Color.Lerp(UiKit.A(baseCol, 0.46f), UiKit.A(baseCol, 0.92f), b.pressAnim);
+                float r = ButtonRadius(b) * (1f - 0.06f * b.pressAnim);
+
+                // Sombra projetada (mais pronunciada quando pressionado)
+                float shadowOffset = r * 0.07f + r * 0.04f * b.pressAnim;
+                UiKit.Disc(g + new Vector2(0f, shadowOffset), r * 1.08f, new Color(0f, 0f, 0f, 0.35f * (0.7f + 0.3f * b.pressAnim)));
+
+                // Preenchimento principal com animação de pressão
+                Color fillBase = UiKit.A(baseCol, b.held ? 0.9f : (0.5f + 0.35f * b.hoverAnim));
+                Color fillPressed = UiKit.A(baseCol, 0.98f);
+                Color fill = Color.Lerp(fillBase, fillPressed, b.pressAnim);
                 UiKit.Disc(g, r, fill);
-                UiKit.Disc(g - new Vector2(0f, r * 0.25f), r * 0.58f, new Color(1f, 1f, 1f, 0.08f + 0.06f * b.pressAnim));
-                UiKit.RingAt(g, r, new Color(1f, 1f, 1f, 0.58f + 0.4f * b.pressAnim));
 
+                // Brilho superior (highlight)
+                UiKit.Disc(g - new Vector2(0f, r * 0.22f), r * 0.55f, new Color(1f, 1f, 1f, 0.1f + 0.12f * b.pressAnim + 0.05f * b.hoverAnim));
+
+                // Anel externo
+                float ringAlpha = 0.5f + 0.4f * b.pressAnim + 0.2f * b.hoverAnim;
+                UiKit.RingAt(g, r, new Color(1f, 1f, 1f, ringAlpha));
+
+                // Anel interno sutil
+                UiKit.RingAt(g, r * 0.7f, new Color(1f, 1f, 1f, 0.15f * (1f - b.pressAnim) + 0.05f * b.hoverAnim));
+
+                // Label do botão
                 string text = Label(b);
                 int keep = labelStyle.fontSize;
-                if (b == btnBottomRight) labelStyle.fontSize = Mathf.RoundToInt(keep * 1.15f);
-                UiKit.Text(new Rect(g.x - r * 1.6f, g.y - r, r * 3.2f, r * 2f), text, labelStyle, Color.white, Mathf.Max(1f, H * 0.002f));
+                if (b == btnBottomRight) labelStyle.fontSize = Mathf.RoundToInt(keep * 1.12f);
+                // Sombra do texto
+                UiKit.Text(new Rect(g.x - r * 1.55f + 1f, g.y - r + 1f, r * 3.1f, r * 2f), text, labelStyle, new Color(0f, 0f, 0f, 0.6f), 0f);
+                UiKit.Text(new Rect(g.x - r * 1.55f, g.y - r, r * 3.1f, r * 2f), text, labelStyle, Color.white, Mathf.Max(1f, H * 0.002f));
                 labelStyle.fontSize = keep;
 
-                // Indicador sutil de deslizar (estilo eFootball Mobile)
+                // Indicadores de gesto (swipe) - mais visíveis e animados
                 if (!b.held && matchMode)
                 {
+                    float pulse = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 4f);
                     string upHint = atk ? b.atkUpHint : b.defUpHint;
                     if (!string.IsNullOrEmpty(upHint))
-                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y - r * 1.30f, r * 3f, r * 0.4f), "▲", subStyle, new Color(1f, 1f, 1f, 0.45f), 0f);
+                    {
+                        UiKit.Text(new Rect(g.x - r * 1.4f, g.y - r * 1.35f, r * 2.8f, r * 0.35f), "▲", subStyle, new Color(1f, 1f, 1f, 0.5f * pulse), 0f);
+                        UiKit.Text(new Rect(g.x - r * 1.4f, g.y - r * 1.55f, r * 2.8f, r * 0.3f), upHint, hintStyle, new Color(1f, 1f, 1f, 0.4f * pulse), 0f);
+                    }
                     if (atk && !string.IsNullOrEmpty(b.atkDownHint))
-                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y + r * 0.90f, r * 3f, r * 0.4f), "▼", subStyle, new Color(1f, 1f, 1f, 0.45f), 0f);
+                    {
+                        UiKit.Text(new Rect(g.x - r * 1.4f, g.y + r * 1.05f, r * 2.8f, r * 0.35f), "▼", subStyle, new Color(1f, 1f, 1f, 0.5f * pulse), 0f);
+                        UiKit.Text(new Rect(g.x - r * 1.4f, g.y + r * 1.25f, r * 2.8f, r * 0.3f), b.atkDownHint, hintStyle, new Color(1f, 1f, 1f, 0.4f * pulse), 0f);
+                    }
+                }
+
+                // Feedback visual de swipe ativo
+                if (b.held && b.swipe != SwipeDir.None)
+                {
+                    string swipeText = b.swipe == SwipeDir.Up ? "▲" : "▼";
+                    float swipeAlpha = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 10f);
+                    UiKit.Text(new Rect(g.x - r, g.y - r * 0.5f, r * 2f, r), swipeText, labelStyle, new Color(1f, 1f, 1f, swipeAlpha), 0f);
+                }
+
+                // Pulse duplo toque (correr/finta)
+                if (b == btnRight && Time.unscaledTime < skillPulseUntil && (!matchMode || atk))
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 20f);
+                    UiKit.RingAt(g, r * (1f + 0.15f * pulse), UiKit.A(UiKit.Yellow, 0.8f * pulse));
+                    UiKit.RingAt(g, r * (1f + 0.3f * pulse), UiKit.A(UiKit.Yellow, 0.4f * pulse));
                 }
             }
         }

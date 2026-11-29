@@ -2,6 +2,18 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.11] — 2026-11-29
+
+- **Controles de tela aprimorados (`TouchControls.cs`):** layout ergonômico otimizado baseado em zonas de alcance do polegar (thumb reach zones).
+  - **Posicionamento dos botões recalibrado:** CHUTE (0.16, 0.18), PASSE (0.38, 0.20), ENFIADA (0.28, 0.39), CORRER (0.12, 0.42) — distâncias mais naturais para o polegar direito.
+  - **Analógico reposicionado:** origem mais baixa (0.22, 0.22) para melhor alcance do polegar esquerdo.
+  - **Feedback visual completo:** hover state nos botões (brilho sutil ao aproximar o dedo), animação de pressão mais fluida, sombra projetada dinâmica.
+  - **Indicadores de gesto animados:** setas ▲/▼ com pulso suave quando o botão não está pressionado; feedback visual imediato durante swipe ativo.
+  - **Suporte responsivo a tablets:** escala automática +10% em dispositivos com aspect ratio < 1.6 (tablets).
+  - **Área de toque expandida:** hitbox dos botões aumentada (1.45x → 1.5x raio), analógico com zona de ativação até 50% da largura da tela.
+  - **Pulse de toque duplo:** anéis amarelos animados no botão CORRER ao detectar double-tap (finta/adiantada).
+  - **Estilo visual refinado:** highlight superior, anel interno sutil, sombra do texto para melhor legibilidade.
+
 ## [1.9.10] — 2026-11-29
 
 - **Correção de compilação (`PuddleField.cs`, `BallPhysics.cs`):** adicionado `Molhada = 1` ao enum `Superficie` (Grama=0, Molhada=1, Encharcado=2, Poça=3) — o `BallPhysics.cs` já referenciava `Superficie.Molhada` para a superfície molhada (atrito reduzido 0.015, slide 0.8x, damping exp(-0.05)), mas o enum não continha esse valor, causando erro CS0117 no build Android.
