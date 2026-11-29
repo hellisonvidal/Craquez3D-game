@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.7] — 2026-11-28
+
+- **Correção de build Android (`ProjectSettings.asset`):** `AndroidTargetSdkVersion` corrigido de `0` (inválido) para `34` — resolvendo falha do Gradle na linha 6 do `build.gradle` gerado.
+
 ## [1.9.6] — 2026-11-28
 
 - **Correção de compilação (`FaceShapes.cs`):** corrigido erro CS0619 — `GetEntityId()` retorna `EntityId` struct, não `int`; dicionário de cache por jogador agora usa `EntityId` diretamente como chave.
