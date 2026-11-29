@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.10] — 2026-11-29
+
+- **Correção de compilação (`PuddleField.cs`, `BallPhysics.cs`):** adicionado `Molhada = 1` ao enum `Superficie` (Grama=0, Molhada=1, Encharcado=2, Poça=3) — o `BallPhysics.cs` já referenciava `Superficie.Molhada` para a superfície molhada (atrito reduzido 0.015, slide 0.8x, damping exp(-0.05)), mas o enum não continha esse valor, causando erro CS0117 no build Android.
+
 ## [1.9.9] — 2026-11-29
 
 - **Goleiros: tempo de reação e animações corrigidos (`GoalkeeperAI.cs`):**
