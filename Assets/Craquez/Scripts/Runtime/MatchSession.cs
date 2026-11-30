@@ -578,7 +578,7 @@ namespace Craquez
             return fallbackDir.sqrMagnitude > 1e-4f ? Flat(fallbackDir).normalized : Vector3.right;
         }
 
-        void HandleUserKeeperDistribution(GoalkeeperAI gk, bool passDown, bool thruDown, bool crossDown, bool shootDown)
+        void HandleUserKeeperDistribution(GoalkeeperAI gk, bool passDown, bool thruDown, bool crossDown, bool shootDown, bool isGoalKick = false)
         {
             Vector3 aim = StickWorldDirection(UserTeam.Forward);
             if (Vector3.Dot(aim, UserTeam.Forward) < -0.25f)
@@ -586,6 +586,39 @@ namespace Craquez
             gk.userAimDir = aim;
 
             if (!passDown && !thruDown && !crossDown && !shootDown) return;
+
+            // Regra 16 IFAB: Tiro de Meta DEVE ser cobrado com os pés (chutão), não com as mãos
+            if (isGoalKick)
+            {
+                // Apenas chute longo permitido (○/□ ou □)
+                if (!crossDown && !shootDown) return;
+                bool longKick = true;
+                MatchPlayer best = null; float bestSc = -99f;
+                foreach (var m in UserTeam.jogadores)
+                {
+                    if (!m.Disponivel) continue;
+                    Vector3 to = Flat(m.Pos - gk.transform.position);
+                    float d = to.magnitude;
+                    if (d < 8f || d > 68f) continue; // mínimo mais longo para tiro de meta
+                    float align = Vector3.Dot(to / d, aim);
+                    if (align < 0.15f) continue;
+                    float sc = align * 2.2f + d * 0.02f - Pressure(m) * 0.6f;
+                    if (sc > bestSc) { bestSc = sc; best = m; }
+                }
+                Vector3 target = best != null
+                    ? best.Pos + Flat(best.Vel) * 1.1f
+                    : gk.transform.position + aim * 42f;
+                target.x = Mathf.Clamp(target.x, -Arena.HalfLength + 2f, Arena.HalfLength - 2f);
+                target.z = Mathf.Clamp(target.z, -Arena.HalfWidth + 2f, Arena.HalfWidth - 2f);
+                if (gk.RequestUserDistribution(target, true) && best != null)
+                {
+                    NotifyPass(UserTeam.goleiroInfo, best, target);
+                    SetHuman(best, false);
+                }
+                return;
+            }
+
+            // Reposição normal com as mãos (bola nas mãos durante o jogo)
             bool longKick = crossDown || shootDown;
             MatchPlayer best = null; float bestSc = -99f;
             foreach (var m in UserTeam.jogadores)
@@ -649,7 +682,8 @@ namespace Craquez
                 Human.pc.jockeyMode = false;
                 if (Restart != null && Restart.tipo == TipoReinicio.TiroDeMeta && Restart.time == UserTeam && UserTeam.goleiro != null)
                 {
-                    HandleUserKeeperDistribution(UserTeam.goleiro, lowDown, chipDown, loftedDown, shootDown);
+                    // Regra 16 IFAB: tiro de meta só pode ser cobrado com os pés
+                    HandleUserKeeperDistribution(UserTeam.goleiro, lowDown, chipDown, loftedDown, shootDown, true);
                     return;
                 }
                 if (Restart != null && Restart.waitingHuman && Restart.taker == Human)
@@ -670,7 +704,8 @@ namespace Craquez
             {
                 passCharging = false;
                 Human.pc.jockeyMode = false;
-                HandleUserKeeperDistribution(UserTeam.goleiro, lowDown, chipDown, loftedDown, shootDown);
+                // Reposição normal com as mãos (bola nas mãos durante o jogo) - não é tiro de meta
+                HandleUserKeeperDistribution(UserTeam.goleiro, lowDown, chipDown, loftedDown, shootDown, false);
                 return;
             }
 
@@ -1843,13 +1878,43 @@ namespace Craquez
         {
             var r = Restart;
             if (r == null) { ResumePlay(); return; }
+
+            // Tiro de meta: tratamento especial
             if (r.tipo == TipoReinicio.TiroDeMeta)
             {
-                if (Time.time - r.start > 6f) ResumePlay();
+                var tk = r.taker;
+                if (tk == null || tk.pc == null || !tk.Disponivel)
+                {
+                    r.taker = ClosestTo(r.time, r.spot, true);
+                    return;
+                }
+                bool humanTaker = tk.time.humano && UserTeam == r.time;
+                if (humanTaker)
+                {
+                    if (Human != tk || tk.pc.aiControlled) SetHuman(tk, false);
+                    if (!r.waitingHuman)
+                    {
+                        r.waitingHuman = true;
+                        Whistle(1);
+                    }
+                    // Usuário cobra via HandleUserKeeperDistribution (apenas chutes)
+                    // Timeout de segurança: se não cobrar em 6s, IA cobra
+                    if (Time.time - r.start > 6f)
+                    {
+                        ExecuteRestartAI(r);
+                    }
+                    return;
+                }
+                // IA cobra automaticamente
+                if (Time.time - r.start > 1.5f)
+                {
+                    ExecuteRestartAI(r);
+                }
                 return;
             }
-            var tk = r.taker;
-            if (tk == null || tk.pc == null || !tk.Disponivel)
+
+            var taker = r.taker;
+            if (taker == null || taker.pc == null || !taker.Disponivel)
             {
                 r.taker = ClosestTo(r.time, r.spot, true);
                 return;
@@ -1860,24 +1925,24 @@ namespace Craquez
                 return;
             }
             Vector3 stand = TakerStand(r);
-            float d = Flat(tk.Pos - stand).magnitude;
+            float d = Flat(taker.Pos - stand).magnitude;
             if (!r.takerArrived)
             {
                 if (d <= 0.72f)
                 {
                     r.takerArrived = true;
-                    tk.pc.aiMoveWorld = Vector3.zero;
-                    if (tk.time.humano && UserTeam == r.time) SetHuman(tk);
+                    taker.pc.aiMoveWorld = Vector3.zero;
+                    if (taker.time.humano && UserTeam == r.time) SetHuman(taker);
                 }
                 else if (Time.time - r.start > 9.5f)
                 {
-                    tk.pc.Teleport(stand, r.aim);
+                    taker.pc.Teleport(stand, r.aim);
                     r.takerArrived = true;
-                    if (tk.time.humano && UserTeam == r.time) SetHuman(tk);
+                    if (taker.time.humano && UserTeam == r.time) SetHuman(taker);
                 }
                 else
                 {
-                    if (r.tipo == TipoReinicio.Lateral && d < 1.2f && !ball.IsHeld) ball.Hold(tk.transform, new Vector3(0f, 2.15f, 0.12f));
+                    if (r.tipo == TipoReinicio.Lateral && d < 1.2f && !ball.IsHeld) ball.Hold(taker.transform, new Vector3(0f, 2.15f, 0.12f));
                     return;
                 }
             }
@@ -1887,14 +1952,14 @@ namespace Craquez
             if (ready && Time.time - r.start < 4.2f && !TeamsSettled()) ready = false;
             if (!ready)
             {
-                if (r.tipo == TipoReinicio.Lateral && !ball.IsHeld) ball.Hold(tk.transform, new Vector3(0f, 2.15f, 0.12f));
+                if (r.tipo == TipoReinicio.Lateral && !ball.IsHeld) ball.Hold(taker.transform, new Vector3(0f, 2.15f, 0.12f));
                 return;
             }
-            if (r.tipo == TipoReinicio.Lateral && !ball.IsHeld) ball.Hold(tk.transform, new Vector3(0f, 2.15f, 0.12f));
-            bool humanTaker = tk.time.humano && UserTeam == r.time;
+            if (r.tipo == TipoReinicio.Lateral && !ball.IsHeld) ball.Hold(taker.transform, new Vector3(0f, 2.15f, 0.12f));
+            bool humanTaker = taker.time.humano && UserTeam == r.time;
             if (humanTaker)
             {
-                if (Human != tk || tk.pc.aiControlled) SetHuman(tk, false);
+                if (Human != taker || taker.pc.aiControlled) SetHuman(taker, false);
                 if (!r.waitingHuman)
                 {
                     r.waitingHuman = true;
@@ -1949,11 +2014,14 @@ namespace Craquez
                     break;
                 case TipoReinicio.Escanteio:
                     {
-                        Vector3 box = goal - r.time.Forward * Random.Range(6f, 12f) + new Vector3(0f, 0f, Random.Range(-6f, 6f));
-                        var target = ClosestTo(r.time, box, false, tk);
-                        Vector3 tp = target != null ? Vector3.Lerp(box, target.Pos, 0.5f) : box;
-                        if (!tk.pc.Pass(tp, true, (1f - tk.atr.passe) * 0.6f, 0.6f, true)) r.executing = false;
-                        else NotifyPass(tk, target, tp);
+                        // Regra 17 IFAB: adversários fora da área (9,15 m) até a bola estar em jogo
+                        StartCoroutine(CornerKickWithSpacing(r, tk, goal));
+                        break;
+                    }
+                case TipoReinicio.TiroDeMeta:
+                    {
+                        // Regra 16 IFAB: adversários fora da grande área até a bola estar em jogo
+                        StartCoroutine(GoalKickWithSpacing(r, tk));
                         break;
                     }
                 case TipoReinicio.Falta:
@@ -1972,6 +2040,56 @@ namespace Craquez
                     RestartPass(r, tk);
                     break;
             }
+        }
+
+        System.Collections.IEnumerator CornerKickWithSpacing(Reinicio r, MatchPlayer tk, Vector3 goal)
+        {
+            // Espaçamento: adversários a 9,15 m (fora da área) até a bola ser chutada
+            yield return StartCoroutine(EnforceRestartSpacing(r, 9.15f, false));
+            if (!Active || Restart != r) yield break;
+
+            Vector3 box = goal - r.time.Forward * Random.Range(6f, 12f) + new Vector3(0f, 0f, Random.Range(-6f, 6f));
+            var target = ClosestTo(r.time, box, false, tk);
+            Vector3 tp = target != null ? Vector3.Lerp(box, target.Pos, 0.5f) : box;
+            if (!tk.pc.Pass(tp, true, (1f - tk.atr.passe) * 0.6f, 0.6f, true)) r.executing = false;
+            else NotifyPass(tk, target, tp);
+        }
+
+        System.Collections.IEnumerator GoalKickWithSpacing(Reinicio r, MatchPlayer tk)
+        {
+            // Regra 16 IFAB: adversários FORA da grande área até a bola estar em jogo
+            yield return StartCoroutine(EnforceRestartSpacing(r, 0f, true));
+            if (!Active || Restart != r) yield break;
+
+            // O goleiro cobra com o pé (a bola já está no chão)
+            bool isUserKick = tk == Human && tk.time.humano;
+            if (!isUserKick)
+            {
+                // IA cobra automaticamente
+                Vector3 d = tk.gk != null ? tk.gk.FieldDirection() : r.time.Forward;
+                Vector3 standPos = new Vector3(r.spot.x, 0f, r.spot.z) - d * 1.15f;
+                float dist = r.gk != null && r.gk.repoTarget.HasValue ? Vector3.Distance(r.spot, r.gk.repoTarget.Value) : 38f;
+                Vector3 v, sp;
+                if (dist < 25f)
+                {
+                    // Saída curta pelo chão
+                    float spd = Mathf.Clamp(9.0f + dist * 0.38f, 9.5f, 18.5f);
+                    v = d * spd + Vector3.up * 0.22f;
+                    sp = Vector3.Cross(Vector3.up, d) * (spd / Arena.BallRadius) * 0.88f;
+                }
+                else
+                {
+                    // Chutão
+                    float up = Random.Range(9.5f, 12.5f);
+                    float tFlight = 2f * up / 9.81f * 0.92f;
+                    v = d * r.gk.RepoSpeed(Random.Range(20f, 25f), tFlight) + Vector3.up * up;
+                    sp = Vector3.Cross(d, Vector3.up) * 22f;
+                }
+                ball.Kick(v, sp);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayKick(r.spot, 0.85f);
+                if (ProceduralAudio.Instance != null) ProceduralAudio.Instance.Kick(r.spot, 0.85f);
+            }
+            // Se for o usuário, a cobrança é feita via HandleUserKeeperDistribution
         }
 
         void RestartPass(Reinicio r, MatchPlayer tk)
@@ -1999,6 +2117,18 @@ namespace Craquez
             r.waitingHuman = false;
             r.taker.pc.ballAuthority = true;
             if (r.tipo == TipoReinicio.Lateral) { StartCoroutine(ThrowIn(r)); return; }
+            if (r.tipo == TipoReinicio.Escanteio)
+            {
+                // Regra 17 IFAB: espaçamento antes do escanteio
+                StartCoroutine(CornerKickHuman(r, passMode));
+                return;
+            }
+            if (r.tipo == TipoReinicio.TiroDeMeta)
+            {
+                // Regra 16 IFAB: adversários fora da grande área, goleiro cobra com o pé
+                StartCoroutine(GoalKickHuman(r));
+                return;
+            }
             if (r.tipo == TipoReinicio.Escanteio && passMode == ModoPasseHumano.AltoCruzamento)
             {
                 Vector3 goal = r.time.TargetGoal;
@@ -2013,6 +2143,38 @@ namespace Craquez
                 HumanExecutePass(passMode, 0.52f);
             }
             if (!r.taker.pc.PassPending) r.executing = false;
+        }
+
+        System.Collections.IEnumerator CornerKickHuman(Reinicio r, ModoPasseHumano passMode)
+        {
+            yield return StartCoroutine(EnforceRestartSpacing(r, 9.15f, false));
+            if (!Active || Restart != r) yield break;
+
+            if (passMode == ModoPasseHumano.AltoCruzamento)
+            {
+                Vector3 goal = r.time.TargetGoal;
+                Vector3 box = goal - r.time.Forward * Random.Range(7.5f, 11.5f) + new Vector3(0f, 0f, InputBridge.Move.x * 5.5f);
+                var target = ClosestTo(r.time, box, false, r.taker);
+                Vector3 tp = target != null ? Vector3.Lerp(box, target.Pos + Flat(target.Vel) * 0.5f, 0.55f) : box;
+                if (r.taker.pc.Pass(tp, true, (1f - r.taker.atr.passe) * 0.35f, 0.62f, true))
+                    NotifyPass(r.taker, target, tp);
+            }
+            else
+            {
+                HumanExecutePass(passMode, 0.52f);
+            }
+            if (!r.taker.pc.PassPending) r.executing = false;
+        }
+
+        System.Collections.IEnumerator GoalKickHuman(Reinicio r)
+        {
+            // Regra 16 IFAB: adversários FORA da grande área até a bola estar em jogo
+            yield return StartCoroutine(EnforceRestartSpacing(r, 0f, true));
+            if (!Active || Restart != r) yield break;
+
+            // O goleiro cobra com o pé - aguarda comando do usuário (HandleUserKeeperDistribution)
+            // A execução real acontece no UpdateDistribution do GoalkeeperAI
+            r.executing = true;
         }
 
         System.Collections.IEnumerator ThrowIn(Reinicio r)
@@ -2034,7 +2196,10 @@ namespace Craquez
                 mate = bm != null && Vector3.Distance(bm.Pos, tk.Pos) < 28f ? bm : ClosestTo(tk.time, r.spot + new Vector3(0f, 0f, -Mathf.Sign(r.spot.z) * 8f), false, tk);
             }
             target = mate != null ? mate.Pos + Flat(mate.Vel) * 0.6f : r.spot + new Vector3(0f, 0f, -Mathf.Sign(r.spot.z) * 10f);
-            yield return new WaitForSeconds(0.55f);
+
+            // Regra 15 IFAB: adversários devem ficar a pelo menos 2 m do ponto do lateral até a bola estar em jogo
+            yield return StartCoroutine(EnforceRestartSpacing(r, 2.0f, false));
+
             if (!Active || Restart != r) yield break;
             Vector3 from = BallPos;
             Vector3 d = Flat(target - from);
@@ -2044,6 +2209,53 @@ namespace Craquez
             ball.Release();
             if (mate != null) NotifyPass(tk, mate, target);
             ball.Kick(v, Vector3.zero);
+        }
+
+        /// <summary>
+        /// Força o espaçamento regulamentar nos reinícios (Regra 13/14/15/16 IFAB).
+        /// Para lateral: 2 m. Para tiro de meta/escanteio/falta: fora da área/9,15 m.
+        /// </summary>
+        System.Collections.IEnumerator EnforceRestartSpacing(Reinicio r, float minDist, bool isPenaltyArea)
+        {
+            float waitStart = Time.time;
+            float maxWait = isPenaltyArea ? 6f : 4f; // mais tempo para organizar a barreira/área
+            TimeInfo opposing = OpponentOf(r.time);
+            while (Time.time - waitStart < maxWait)
+            {
+                bool allClear = true;
+                foreach (var m in opposing.jogadores)
+                {
+                    if (!m.Disponivel || m.pc == null) continue;
+                    float d = Vector3.Distance(m.Pos, r.spot);
+                    if (isPenaltyArea)
+                    {
+                        // Para tiro de meta: adversários devem estar FORA da grande área
+                        if (InPenaltyArea(m.Pos, r.time)) { allClear = false; break; }
+                    }
+                    else
+                    {
+                        // Para lateral/falta/escanteio: distância mínima
+                        if (d < minDist) { allClear = false; break; }
+                    }
+                }
+                if (allClear) break;
+                // Move adversários para fora da zona se estiverem muito perto (simula o árbitro pedindo para recuar)
+                foreach (var m in opposing.jogadores)
+                {
+                    if (!m.Disponivel || m.pc == null) continue;
+                    Vector3 toSpot = m.Pos - r.spot; toSpot.y = 0f;
+                    float d = toSpot.magnitude;
+                    float targetD = isPenaltyArea ? 16.6f : minDist;
+                    if (d < targetD && m.pc.aiControlled)
+                    {
+                        Vector3 push = toSpot.normalized * (targetD - d + 0.5f);
+                        m.pc.aiMoveWorld = push.normalized * 1.5f;
+                    }
+                }
+                yield return null;
+            }
+            // Pequena pausa para o árbitro autorizar
+            yield return new WaitForSeconds(0.3f);
         }
 
         void ResumePlay()

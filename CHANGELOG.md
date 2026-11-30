@@ -2,6 +2,18 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.12] — 2026-11-29
+
+- **Regras do futebol corrigidas (`MatchSession.cs`, `GoalkeeperAI.cs`):**
+  - **Tiro de meta (Regra 16 IFAB):** goleiro agora cobra **apenas com os pés** (chutão), não mais com as mãos. Corrigido `HandleUserKeeperDistribution` para bloquear arremessos manuais durante tiro de meta (`isGoalKick = true`).
+  - **Espaçamento regulamentar em todos os reinícios:** adicionado `EnforceRestartSpacing` coroutine que força adversários a respeitarem as distâncias antes da bola estar em jogo:
+    - **Lateral (Regra 15):** 2 m do ponto de cobrança
+    - **Escanteio (Regra 17):** 9,15 m (fora da área)
+    - **Tiro de meta (Regra 16):** adversários FORA da grande área até a bola ser chutada
+    - **Falta (Regra 13):** 9,15 m (barreira)
+  - **UpdateRestart refatorado:** tratamento dedicado para tiro de meta humano (aguarda comando do usuário com timeout de 6s) e IA (cobra em ~1,5s).
+  - **ThrowIn e CornerKickHuman/GoalKickHuman:** agora usam `EnforceRestartSpacing` antes de executar a cobrança.
+
 ## [1.9.11] — 2026-11-29
 
 - **Controles de tela aprimorados (`TouchControls.cs`):** layout ergonômico otimizado baseado em zonas de alcance do polegar (thumb reach zones).
