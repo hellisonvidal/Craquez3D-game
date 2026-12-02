@@ -2,6 +2,13 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.13] — 2026-12-02
+
+- **Correções de compilação (build Android/Windows):**
+  - `MatchSession.cs`: corrigidos conflitos de escopo de variáveis (CS0136) em `HandleUserKeeperDistribution` e `UpdateRestart` — variáveis `longKick`, `best`, `bestSc`, `target`, `humanTaker` renomeadas nos blocos de tiro de meta para evitar redeclaração no mesmo método.
+  - `MatchSession.cs` (`GoalKickWithSpacing`): corrigido acesso inválido a `tk.gk`/`r.gk` → agora usa `tk.time.goleiro` (GoalkeeperAI do time).
+  - `GoalkeeperAI.cs`: `FieldDirection()` e `RepoSpeed()` tornados `public` para serem acessíveis desde `MatchSession.cs` (CS0122, CS1061).
+
 ## [1.9.12] — 2026-11-29
 
 - **Regras do futebol corrigidas (`MatchSession.cs`, `GoalkeeperAI.cs`):**

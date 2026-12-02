@@ -592,8 +592,8 @@ namespace Craquez
             {
                 // Apenas chute longo permitido (○/□ ou □)
                 if (!crossDown && !shootDown) return;
-                bool longKick = true;
-                MatchPlayer best = null; float bestSc = -99f;
+                bool gkLongKick = true;
+                MatchPlayer gkBest = null; float gkBestSc = -99f;
                 foreach (var m in UserTeam.jogadores)
                 {
                     if (!m.Disponivel) continue;
@@ -603,17 +603,17 @@ namespace Craquez
                     float align = Vector3.Dot(to / d, aim);
                     if (align < 0.15f) continue;
                     float sc = align * 2.2f + d * 0.02f - Pressure(m) * 0.6f;
-                    if (sc > bestSc) { bestSc = sc; best = m; }
+                    if (sc > gkBestSc) { gkBestSc = sc; gkBest = m; }
                 }
-                Vector3 target = best != null
-                    ? best.Pos + Flat(best.Vel) * 1.1f
+                Vector3 gkTarget = gkBest != null
+                    ? gkBest.Pos + Flat(gkBest.Vel) * 1.1f
                     : gk.transform.position + aim * 42f;
-                target.x = Mathf.Clamp(target.x, -Arena.HalfLength + 2f, Arena.HalfLength - 2f);
-                target.z = Mathf.Clamp(target.z, -Arena.HalfWidth + 2f, Arena.HalfWidth - 2f);
-                if (gk.RequestUserDistribution(target, true) && best != null)
+                gkTarget.x = Mathf.Clamp(gkTarget.x, -Arena.HalfLength + 2f, Arena.HalfLength - 2f);
+                gkTarget.z = Mathf.Clamp(gkTarget.z, -Arena.HalfWidth + 2f, Arena.HalfWidth - 2f);
+                if (gk.RequestUserDistribution(gkTarget, true) && gkBest != null)
                 {
-                    NotifyPass(UserTeam.goleiroInfo, best, target);
-                    SetHuman(best, false);
+                    NotifyPass(UserTeam.goleiroInfo, gkBest, gkTarget);
+                    SetHuman(gkBest, false);
                 }
                 return;
             }
@@ -1888,8 +1888,8 @@ namespace Craquez
                     r.taker = ClosestTo(r.time, r.spot, true);
                     return;
                 }
-                bool humanTaker = tk.time.humano && UserTeam == r.time;
-                if (humanTaker)
+                bool gkHumanTaker = tk.time.humano && UserTeam == r.time;
+                if (gkHumanTaker)
                 {
                     if (Human != tk || tk.pc.aiControlled) SetHuman(tk, false);
                     if (!r.waitingHuman)
@@ -2066,9 +2066,10 @@ namespace Craquez
             if (!isUserKick)
             {
                 // IA cobra automaticamente
-                Vector3 d = tk.gk != null ? tk.gk.FieldDirection() : r.time.Forward;
+                var gk = tk.time.goleiro;
+                Vector3 d = gk != null ? gk.FieldDirection() : r.time.Forward;
                 Vector3 standPos = new Vector3(r.spot.x, 0f, r.spot.z) - d * 1.15f;
-                float dist = r.gk != null && r.gk.repoTarget.HasValue ? Vector3.Distance(r.spot, r.gk.repoTarget.Value) : 38f;
+                float dist = gk != null && gk.repoTarget.HasValue ? Vector3.Distance(r.spot, gk.repoTarget.Value) : 38f;
                 Vector3 v, sp;
                 if (dist < 25f)
                 {
@@ -2082,7 +2083,7 @@ namespace Craquez
                     // Chutão
                     float up = Random.Range(9.5f, 12.5f);
                     float tFlight = 2f * up / 9.81f * 0.92f;
-                    v = d * r.gk.RepoSpeed(Random.Range(20f, 25f), tFlight) + Vector3.up * up;
+                    v = d * gk.RepoSpeed(Random.Range(20f, 25f), tFlight) + Vector3.up * up;
                     sp = Vector3.Cross(d, Vector3.up) * 22f;
                 }
                 ball.Kick(v, sp);

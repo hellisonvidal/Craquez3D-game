@@ -1326,7 +1326,7 @@ namespace Craquez
             if (anim != null) anim.CrossFadeInFixedTime(punt ? "GK_Chutao" : "GK_Lancar", 0.12f);
         }
 
-        Vector3 FieldDirection()
+        public Vector3 FieldDirection()
         {
             if (repoTarget.HasValue)
             {
@@ -1338,7 +1338,7 @@ namespace Craquez
         }
 
         /// <summary>Velocidade horizontal para a reposição chegar ao companheiro (ou um padrão).</summary>
-        float RepoSpeed(float def, float flightTime)
+        public float RepoSpeed(float def, float flightTime)
         {
             if (!repoTarget.HasValue) return def;
             Vector3 d = repoTarget.Value - transform.position; d.y = 0f;
