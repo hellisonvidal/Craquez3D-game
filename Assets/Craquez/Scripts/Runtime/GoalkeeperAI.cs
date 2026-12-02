@@ -1240,6 +1240,7 @@ namespace Craquez
         }
 
         Vector3? repoTarget;
+        public Vector3? RepoTarget => repoTarget;
 
         /// <summary>Partida (bola recuperada): pega a bola com as mãos e repõe.</summary>
         public void TakeBallInHands()

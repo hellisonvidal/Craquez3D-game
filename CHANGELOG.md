@@ -2,6 +2,14 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.14] — 2026-12-02
+
+- **Correções de compilação (build Windows/Android):**
+  - `GoalkeeperAI.cs`: adicionada propriedade pública `RepoTarget` para expor `repoTarget` ao `MatchSession` (corrige CS0122).
+  - `MatchSession.cs` (`GoalKickWithSpacing`): usa `gk.RepoTarget` em vez de `gk.repoTarget`.
+  - `MatchSession.cs` (`HandleUserKeeperDistribution`): removida variável não utilizada `gkLongKick` (warning).
+  - `FaceShapes.cs`: removida variável não utilizada `wh` na geração de geometrias faciais (warning).
+
 ## [1.9.13] — 2026-12-02
 
 - **Correções de compilação (build Android/Windows):**

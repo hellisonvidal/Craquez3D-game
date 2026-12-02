@@ -592,7 +592,6 @@ namespace Craquez
             {
                 // Apenas chute longo permitido (○/□ ou □)
                 if (!crossDown && !shootDown) return;
-                bool gkLongKick = true;
                 MatchPlayer gkBest = null; float gkBestSc = -99f;
                 foreach (var m in UserTeam.jogadores)
                 {
@@ -2069,7 +2068,7 @@ namespace Craquez
                 var gk = tk.time.goleiro;
                 Vector3 d = gk != null ? gk.FieldDirection() : r.time.Forward;
                 Vector3 standPos = new Vector3(r.spot.x, 0f, r.spot.z) - d * 1.15f;
-                float dist = gk != null && gk.repoTarget.HasValue ? Vector3.Distance(r.spot, gk.repoTarget.Value) : 38f;
+                float dist = gk != null && gk.RepoTarget.HasValue ? Vector3.Distance(r.spot, gk.RepoTarget.Value) : 38f;
                 Vector3 v, sp;
                 if (dist < 25f)
                 {

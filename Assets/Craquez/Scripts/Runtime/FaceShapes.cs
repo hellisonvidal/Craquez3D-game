@@ -332,7 +332,6 @@ namespace Craquez
                 float lx = Vector3.Dot(d, f.right);
                 float ly = Vector3.Dot(d, f.up);
                 float lz = Vector3.Dot(d, f.fwd);
-                float wh = 1f; // peso uniforme para variação base (não depende de peso de osso)
 
                 float x = lx / f.U;
                 float y = (ly - f.chin) / f.U;
