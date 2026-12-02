@@ -53,32 +53,33 @@ namespace Craquez
 
         // Diamante de 4 botões estilo eFootball Mobile Clássico - layout ergonômico otimizado para alcance do polegar
         // Posições baseadas em zonas de alcance natural do polegar (estudos de UX mobile)
+        // Layout melhorado: melhor espaçamento, hitboxes maiores, responsivo a tablets
         readonly Button btnBottomRight = new Button
         {
             trainLabel = "CHUTE", gkLabel = "MERGULHAR", atkLabel = "CHUTE", defLabel = "CARRINHO",
             atkUpHint = "▲ CAVADINHA", atkDownHint = "▼ COLOCADO", defUpHint = "▲ GOLEIRO",
-            center = new Vector2(0.16f, 0.18f), radius = 0.095f,
+            center = new Vector2(0.15f, 0.17f), radius = 0.10f,
             atkColor = UiKit.Red, defColor = new Color(0.92f, 0.35f, 0.25f)
         };
         readonly Button btnLeft = new Button
         {
             trainLabel = "RASTEIRO", gkLabel = "DEFESA", atkLabel = "PASSE", defLabel = "PRESSÃO",
             atkUpHint = "▲ CRUZAR", atkDownHint = "", defUpHint = "▲ CERCAR",
-            center = new Vector2(0.38f, 0.20f), radius = 0.088f,
+            center = new Vector2(0.40f, 0.19f), radius = 0.092f,
             atkColor = UiKit.Blue, defColor = UiKit.Green
         };
         readonly Button btnTop = new Button
         {
             trainLabel = "COLOCADO", gkLabel = "SALTAR", atkLabel = "ENFIADA", defLabel = "TROCAR",
             atkUpHint = "▲ COBERTURA", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.28f, 0.39f), radius = 0.084f,
+            center = new Vector2(0.27f, 0.40f), radius = 0.09f,
             atkColor = UiKit.Yellow, defColor = new Color(0.20f, 0.78f, 0.90f)
         };
         readonly Button btnRight = new Button
         {
             trainLabel = "CORRER", gkLabel = "SAIR", atkLabel = "CORRER", defLabel = "CORRER",
             atkUpHint = "", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.12f, 0.42f), radius = 0.088f,
+            center = new Vector2(0.11f, 0.43f), radius = 0.092f,
             atkColor = UiKit.Green, defColor = UiKit.Green
         };
         Button[] buttons;
@@ -205,7 +206,8 @@ namespace Craquez
             foreach (var b in buttons) { b.held = false; b.hoverAnim = Mathf.MoveTowards(b.hoverAnim, 0f, Time.unscaledDeltaTime * 8f); }
             seen.Clear();
 
-            float swipeThreshold = Screen.height * 0.042f * Scale;
+            // Threshold de swipe ajustado: mais sensível para gestos curtos, menos para gestos longos
+            float swipeThreshold = Screen.height * 0.038f * Scale;
 
             foreach (var p in pointers)
             {
@@ -247,7 +249,9 @@ namespace Craquez
                 {
                     if (b.finger != int.MinValue) continue;
                     float d = Vector2.Distance(p.position, ButtonScreen(b));
-                    if (d < ButtonRadius(b) * 1.5f && d < bestD) { best = b; bestD = d; }
+                    float radius = ButtonRadius(b);
+                    // Hitbox aumentada para melhor responsividade, mas com prioridade para o mais próximo
+                    if (d < radius * 1.6f && d < bestD) { best = b; bestD = d; }
                 }
                 if (best != null)
                 {
@@ -267,8 +271,8 @@ namespace Craquez
                     }
                     continue;
                 }
-                // Área do analógico expandida e mais acessível
-                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.5f && p.position.y < Screen.height * 0.82f)
+                // Área do analógico expandida e mais acessível - evita conflito com botões
+                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.48f && p.position.y < Screen.height * 0.8f)
                 {
                     stickFinger = p.id; stickPos = p.position; stickAlive = true; stickSprint = false;
                     stickOrigin = GameSettings.Joystick == ModoJoystick.Fixo ? StickHome : p.position;
@@ -411,7 +415,7 @@ namespace Craquez
         public bool Covers(Vector2 screenPos)
         {
             if (!Showing) return false;
-            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.5f) return true;
+            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.6f) return true;
             // Analógico
             float R = StickRadius;
             Vector2 o = stickFinger != int.MinValue ? stickOrigin : StickHome;

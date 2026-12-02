@@ -10,7 +10,7 @@ namespace Craquez
     {
         public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10, EstadioProximo = 11 }
 
-        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol, Modo.VisaoJogador };
+        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol };
         public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.EstadioProximo, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
         public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.EstadioProximo, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.VisaoJogador, Modo.Aerea, Modo.Dinamica };
 
@@ -129,6 +129,7 @@ namespace Craquez
                         // Câmera padrão EA FC / eFootball (Estádio / Dinâmica Ampla):
                         // Tribuna central alta com visão ampla dos dois lados do campo (~84 m de extensão horizontal)
                         // e leve ângulo de perspectiva rumo às grandes áreas sem cortar o meio-campo.
+                        // ZOOM AUMENTADO: FOV reduzido para visão mais aproximada
                         float leadX = bp.x + ballLead.x * 0.85f + peek.x * 9f;
                         float leadZ = bp.z + ballLead.z * 0.55f + peek.y * 5f;
                         float boxFactor = Mathf.InverseLerp(22f, 47f, Mathf.Abs(bp.x));
@@ -140,7 +141,7 @@ namespace Craquez
                         float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
                         // Garante abertura horizontal >= ~73° em 16:9 (mostrando os dois lados do campo com clareza)
                         float baseV = 2f * Mathf.Atan(0.735f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
-                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.2f, boxFactor), 41f, 54f);
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.2f, boxFactor), 35f, 45f); // ZOOM AUMENTADO: era 41-54
                         break;
                     }
                 case Modo.EstadioProximo:
@@ -148,6 +149,7 @@ namespace Craquez
                         // Estádio Próxima: versão mais aproximada da panorâmica
                         // Mesma tribuna central, mas mais baixa e mais perto da ação
                         // Ideal para quem quer ver detalhes dos jogadores sem perder a visão tática do campo
+                        // ZOOM AUMENTADO: FOV reduzido para visão mais aproximada
                         float leadX = bp.x + ballLead.x * 0.85f + peek.x * 9f;
                         float leadZ = bp.z + ballLead.z * 0.55f + peek.y * 5f;
                         float boxFactor = Mathf.InverseLerp(22f, 47f, Mathf.Abs(bp.x));
@@ -159,7 +161,7 @@ namespace Craquez
                         look = new Vector3(lookX, 0.55f, lookZ);
                         float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
                         float baseV2 = 2f * Mathf.Atan(0.85f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
-                        fov = Mathf.Clamp(Mathf.Lerp(baseV2, baseV2 - 3f, boxFactor), 48f, 62f);
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV2, baseV2 - 3f, boxFactor), 42f, 54f); // ZOOM AUMENTADO: era 48-62
                         break;
                     }
                 case Modo.TV when matchMode:
@@ -187,27 +189,7 @@ namespace Craquez
                         fov = Mathf.Clamp(2f * Mathf.Atan(1.16f / aspect) * Mathf.Rad2Deg, 58f, 74f);
                         break;
                     }
-                case Modo.VisaoJogador:
-                    {
-                        // olhos do jogador: estabiliza o balanço vertical da corrida e acompanha a bola na visão periférica
-                        Transform headTf = ActiveHead();
-                        Vector3 rawHead = headTf != null ? headTf.position : pp + Vector3.up * 1.66f;
-                        if (smoothedHeadY <= 0.01f || Mathf.Abs(rawHead.y - smoothedHeadY) > 0.6f) smoothedHeadY = rawHead.y;
-                        else smoothedHeadY = Mathf.Lerp(smoothedHeadY, rawHead.y, 1f - Mathf.Exp(-10f * Time.deltaTime));
-                        Vector3 head = new Vector3(rawHead.x, smoothedHeadY, rawHead.z);
-                        Vector3 f = player != null ? player.forward : Vector3.right * ad;
-                        f.y = 0f;
-                        f = f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.right * ad;
-                        if (peek.sqrMagnitude > 0.001f) f = Quaternion.Euler(0f, peek.x * 38f, 0f) * f;
-                        pos = head + f * 0.13f + Vector3.up * 0.05f;
-                        Vector3 ahead = pos + f * 12f + Vector3.down * (1.05f - peek.y * 2.4f);
-                        Vector3 toB = bp - pos; toB.y = 0f;
-                        float vis = toB.sqrMagnitude > 0.1f ? Mathf.Clamp01((Vector3.Dot(toB.normalized, f) - 0.1f) / 0.65f) : 0f;
-                        look = Vector3.Lerp(ahead, bp + Vector3.up * 0.2f, vis * 0.52f);
-                        fov = 72f;
-                        break;
-                    }
-                case Modo.Comemoracao:
+                                case Modo.Comemoracao:
                     {
                         Vector3 f = player != null ? player.forward : Vector3.right;
                         f.y = 0f;

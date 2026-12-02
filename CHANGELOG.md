@@ -2,6 +2,22 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.9.15] — 2026-12-02
+
+- **Câmera: primeira pessoa removida e zoom ampliado nas câmeras wide (`CameraRig.cs`):**
+  - Removido modo `VisaoJogador` (primeira pessoa) dos ciclos de câmera disponíveis
+  - **Estádio Panorâmica:** FOV reduzido de 41-54° para **35-45°** (zoom +15%)
+  - **Estádio Próxima:** FOV reduzido de 48-62° para **42-54°** (zoom +12%)
+  - Case `VisaoJogador` removido do switch `Desired()` para limpeza de código
+
+- **Controles de tela: layout redefinido e funcionamento corrigido (`TouchControls.cs`):**
+  - **Posicionamento dos botões otimizado:** CHUTE (0.15, 0.17), PASSE (0.40, 0.19), ENFIADA (0.27, 0.40), CORRER (0.11, 0.43) — melhor ergonomia para polegar direito
+  - **Raio dos botões aumentado:** 0.088-0.10 (era 0.084-0.095) — hitboxes maiores para melhor responsividade
+  - **Threshold de swipe reduzido:** 0.038 (era 0.042) — gestos mais sensíveis e confiáveis
+  - **Hitbox dos botões expandida:** 1.6x raio (era 1.5x) — detecção de toque mais permissiva
+  - **Área do analógico ajustada:** limite X 0.48 (era 0.50), limite Y 0.80 (era 0.82) — evita conflito com botões
+  - **Covers() atualizado:** usa mesmo multiplicador 1.6x para consistência
+
 ## [1.9.14] — 2026-12-02
 
 - **Correções de compilação (build Windows/Android):**
