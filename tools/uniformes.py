@@ -151,6 +151,10 @@ def pintar(c, kit):
     manga = c['camisa'] & (ax > (0.175 if c['is_gk'] else 0.195))
     tronco = c['camisa'] & ~manga
 
+    # Micro-trama esportiva dry-fit (jacquard sutil de alta definição no tecido da camisa)
+    jacq = 1.0 + 0.022 * np.sin(X * 260.0) * np.sin(Z * 260.0)
+    cam = cam * jacq[..., None]
+
     if kit.get('listras'):
         lar, per, cor = kit['listras']
         phase = np.abs(np.mod(X + per * 0.5, per) - per * 0.5)
@@ -169,18 +173,51 @@ def pintar(c, kit):
         raglan_line = c['zo'] + 0.045 - 0.55 * (ax - 0.11)
         raglan = c['camisa'] & ((ax > 0.195) | ((ax > 0.11) & (Z > raglan_line)))
         cam[raglan] = kit['ombros']
+        # Costura de pesponto sutil na linha raglan
+        seam_rag = c['camisa'] & (ax > 0.105) & (ax < 0.205) & (np.abs(Z - raglan_line) < 0.0045)
+        cam[seam_rag] *= 0.86
 
     if kit.get('lateral') is not None:
         side = tronco & (np.abs(c['NX']) > 0.76) & (Z < c['zo'] - 0.06)
         cam[side] = kit['lateral']
 
-    # Gola anatômica ao redor do pescoço (anel de 2,2 cm de largura acompanhando o contorno cervical)
+    # Escudo bordado no peito esquerdo (+X no referencial Mixamo, frente NY < -0.35)
+    if kit.get('escudo') is not None:
+        cor_esc, borda_esc = kit['escudo']
+        cx_e = 0.068
+        cz_e = c['zo'] - 0.048
+        dx_e = (X - cx_e) / 0.022
+        dz_e = (Z - cz_e) / 0.026
+        # Formato clássico de escudo suíço/moderno (topo reto, base afunilada)
+        taper = np.where(dz_e < 0.0, 1.0 + 0.55 * (-dz_e), 1.0)
+        shield_d = np.maximum(np.abs(dx_e) * taper, np.abs(dz_e))
+        front_chest = tronco & (c['NY'] < -0.35) & (dz_e <= 0.95) & (dz_e >= -1.05)
+        sh_outer = front_chest & (shield_d <= 1.0)
+        sh_inner = front_chest & (shield_d <= 0.76)
+        sh_star = front_chest & (np.hypot(dx_e, dz_e - 0.05) <= 0.28)
+        cam[sh_outer] = borda_esc
+        cam[sh_inner] = cor_esc
+        cam[sh_star] = borda_esc
+
+    # Marca esportiva minimalista no peito direito (-X)
+    if kit.get('marca') is not None:
+        cx_m = -0.068
+        cz_m = c['zo'] - 0.045
+        front_m = tronco & (c['NY'] < -0.35)
+        mk = front_m & (np.abs(X - cx_m) < 0.015) & (np.abs((Z - cz_m) - 0.28 * (X - cx_m)) < 0.0045)
+        cam[mk] = kit['marca']
+
+    # Gola anatômica canelada ao redor do pescoço (anel com filete duplo)
     gola = c['camisa'] & (Z > c['z_neck'] - 0.055) & (c['r_neck'] < 0.090)
+    gola_rib = c['camisa'] & (Z > c['z_neck'] - 0.058) & (Z <= c['z_neck'] - 0.051) & (c['r_neck'] < 0.094)
     cam[gola] = kit['gola']
+    cam[gola_rib] = cam[gola_rib] * 0.84
 
     cuff_end = 0.618 if c['is_gk'] else 0.396
     punho = manga & (ax > cuff_end - 0.022)
+    punho_rib = manga & (ax > cuff_end - 0.026) & (ax <= cuff_end - 0.022)
     cam[punho] = kit['gola']
+    cam[punho_rib] *= 0.85
 
     # Barra discreta na cintura da camisa
     barra_cam = c['camisa'] & (Z < c['bainha'] + 0.012)
@@ -201,8 +238,8 @@ def pintar(c, kit):
     cal[cos] = cal[cos] * 0.86
     out[reg] = cal[reg]
 
-    # ---- meiões
-    mei = np.zeros((N, N, 3), np.float32) + kit['meiao']
+    # ---- meiões com canelado horizontal sutil
+    mei = (np.zeros((N, N, 3), np.float32) + kit['meiao']) * (1.0 + 0.018 * np.sin(Z * 340.0))[..., None]
     reg = c['meiao']
     if reg.any():
         top = 0.586 if c['is_gk'] else 0.564
@@ -210,12 +247,14 @@ def pintar(c, kit):
             mei[reg & (Z < top - a) & (Z > top - b)] = kit['meiao_barra']
     out[reg] = mei[reg]
 
-    # ---- chuteiras: cabedal estruturado + sola/travas
+    # ---- chuteiras: cabedal estruturado + faixa lateral esportiva + sola/travas
     reg = c['pe']
     if reg.any():
         cor, sola = kit['chuteira']
         boot_sh = np.clip(0.85 + 0.22 * c['NZ'] + 0.14 * (-c['NY']), 0.62, 1.22)[..., None]
-        ch = np.where((Z < 0.026)[..., None], sola, cor) * boot_sh
+        stripe_b = (Z >= 0.036) & (Z <= 0.072) & (np.abs(c['NX']) > 0.68) & (np.sin((Y + Z * 0.7) * 150.0) > 0.25)
+        ch_base = np.where(stripe_b[..., None], sola, cor)
+        ch = np.where((Z < 0.026)[..., None], sola, ch_base) * boot_sh
         out[reg] = ch[reg]
 
     # Aplica o sombreamento 3D limpo das dobras do tecido
@@ -266,26 +305,31 @@ PELES = [None, (0.27, 0.175, 0.125), (0.86, 0.68, 0.55), (0.80, 0.60, 0.45), Non
 CHUTEIRAS = [('#111111', '#d81f26'), ('#f2f2f2', '#111111'), ('#e8f31c', '#1b1b1b'), ('#ff6a13', '#1b1b1b'),
              ('#151515', '#d4a017'), ('#1f6fff', '#f2f2f2'), ('#c8102e', '#f2f2f2'), ('#3ee0a6', '#1b1b1b')]
 
-BRANCO, PRETO = hexc('#f4f4f2'), hexc('#141619')
+BRANCO, PRETO, OURO = hexc('#f4f4f2'), hexc('#141619'), hexc('#f5c842')
 KITS = {
-    # Craquez FC: azul royal com listras finas brancas, calção marinho e meiões azuis
+    # Craquez FC: azul royal com listras finas brancas, escudo dourado/azul, calção marinho e meiões azuis
     'A_Casa': dict(camisa=hexc('#1d4ed8'), listras=(0.013, 0.056, BRANCO), gola=BRANCO, lateral=hexc('#15399e'),
+                   escudo=(hexc('#0f1f56'), OURO), marca=OURO,
                    calcao=hexc('#0f1f56'), calcao_faixa=BRANCO, meiao=hexc('#1d4ed8'), meiao_barras=[(0.025, 0.042), (0.055, 0.070)],
                    meiao_barra=BRANCO),
-    # Atlético Celeste: branco com faixa diagonal celeste
-    'A_Visitante': dict(camisa=BRANCO, faixa=(hexc('#4bb3e8'), 0.088), gola=hexc('#4bb3e8'), lateral=hexc('#e2eef7'), calcao=BRANCO,
-                        calcao_faixa=hexc('#4bb3e8'), meiao=BRANCO, meiao_barras=[(0.030, 0.058)], meiao_barra=hexc('#4bb3e8')),
-    # Arbitragem: preto com detalhes amarelo-limão
-    'A_Arbitro': dict(camisa=hexc('#16181c'), gola=hexc('#e8f31c'), ombros=hexc('#23262c'), lateral=hexc('#101215'), calcao=hexc('#141619'),
-                      calcao_faixa=hexc('#e8f31c'), meiao=hexc('#141619'), meiao_barras=[(0.028, 0.048)], meiao_barra=hexc('#e8f31c'),
+    # Atlético Celeste: branco com faixa diagonal celeste e escudo celeste/marinho
+    'A_Visitante': dict(camisa=BRANCO, faixa=(hexc('#4bb3e8'), 0.088), gola=hexc('#4bb3e8'), lateral=hexc('#e2eef7'),
+                        escudo=(hexc('#4bb3e8'), hexc('#0f2e52')), marca=hexc('#0f2e52'),
+                        calcao=BRANCO, calcao_faixa=hexc('#4bb3e8'), meiao=BRANCO, meiao_barras=[(0.030, 0.058)], meiao_barra=hexc('#4bb3e8')),
+    # Arbitragem: preto com detalhes amarelo-limão e insígnia oficial no peito
+    'A_Arbitro': dict(camisa=hexc('#16181c'), gola=hexc('#e8f31c'), ombros=hexc('#23262c'), lateral=hexc('#101215'),
+                      escudo=(hexc('#16181c'), hexc('#e8f31c')), marca=hexc('#e8f31c'),
+                      calcao=hexc('#141619'), calcao_faixa=hexc('#e8f31c'), meiao=hexc('#141619'), meiao_barras=[(0.028, 0.048)], meiao_barra=hexc('#e8f31c'),
                       chuteira=(PRETO, PRETO)),
 }
 KITS_GK = {
-    'B_GoleiroCasa': dict(camisa=hexc('#1c9c4e'), ombros=hexc('#105e2e'), gola=PRETO, lateral=hexc('#126c35'), calcao=hexc('#136f37'),
-                          calcao_faixa=BRANCO, meiao=hexc('#1c9c4e'), meiao_barras=[(0.032, 0.055)], meiao_barra=BRANCO,
+    'B_GoleiroCasa': dict(camisa=hexc('#1c9c4e'), ombros=hexc('#105e2e'), gola=PRETO, lateral=hexc('#126c35'),
+                          escudo=(hexc('#0f1f56'), OURO), marca=BRANCO,
+                          calcao=hexc('#136f37'), calcao_faixa=BRANCO, meiao=hexc('#1c9c4e'), meiao_barras=[(0.032, 0.055)], meiao_barra=BRANCO,
                           chuteira=(PRETO, hexc('#3ee0a6'))),
-    'B_GoleiroVisitante': dict(camisa=hexc('#f57416'), ombros=hexc('#1c1e22'), gola=PRETO, lateral=hexc('#c4560c'), calcao=hexc('#181a1e'),
-                               calcao_faixa=hexc('#f57416'), meiao=hexc('#f57416'), meiao_barras=[(0.032, 0.055)], meiao_barra=PRETO,
+    'B_GoleiroVisitante': dict(camisa=hexc('#f57416'), ombros=hexc('#1c1e22'), gola=PRETO, lateral=hexc('#c4560c'),
+                               escudo=(hexc('#4bb3e8'), PRETO), marca=PRETO,
+                               calcao=hexc('#181a1e'), calcao_faixa=hexc('#f57416'), meiao=hexc('#f57416'), meiao_barras=[(0.032, 0.055)], meiao_barra=PRETO,
                                chuteira=(PRETO, hexc('#f57416'))),
 }
 

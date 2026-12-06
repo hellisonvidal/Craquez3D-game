@@ -17,14 +17,30 @@ def normal_from_height(h,strength):
     gx=(np.roll(h,-1,1)-np.roll(h,1,1))*strength; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*strength
     n=np.dstack([-gx,-gy,np.ones_like(h)]); n/=np.linalg.norm(n,axis=2,keepdims=True)
     return (n*0.5+0.5)*255
-N=1024
-# grama: blades (ruido de alta frequencia alongado) + manchas
+N=2048
+# grama: blades (ruido de alta frequencia alongado) + manchas (2048x2048 de alta definicao)
 blades=rng.random((N,N)); blades=(blades+np.roll(blades,1,0)+np.roll(blades,2,0)+np.roll(blades,3,0))/4
 patch=fbm(N,5,4,1); fine=fbm(N,4,64,2)
 v=0.55*blades+0.25*fine+0.20*patch
-col=np.dstack([40+45*v, 78+70*v, 22+28*v])
+col=np.dstack([42+46*v, 82+72*v, 24+28*v])
 save(col,'Grama_Albedo.png')
-save(normal_from_height(blades*0.6+fine*0.4,3.0),'Grama_Normal.png')
+save(normal_from_height(blades*0.6+fine*0.4,3.2),'Grama_Normal.png')
+# bola: relevo de costuras dos gomos + micro-textura sintetica nos paineis a partir de Bola_Albedo.jpg
+try:
+    ba = np.asarray(Image.open(OUT+'/Bola_Albedo.jpg').convert('RGB').resize((1024,1024), Image.LANCZOS)).astype(np.float32)/255.0
+    lum = ba.mean(-1)
+    gx_b = np.roll(lum,-1,1)-np.roll(lum,1,1)
+    gy_b = np.roll(lum,-1,0)-np.roll(lum,1,0)
+    seam = np.clip(np.hypot(gx_b, gy_b)*3.5, 0, 1)
+    grain = fbm(1024, 4, 128, 17)*0.08
+    h_ball = -seam*0.45 + grain*(1.0 - seam)
+    save(normal_from_height(h_ball, 2.2), 'Bola_Normal.png')
+    # Metallic=0, Smoothness no canal Alpha: gomos sinteticos brilhantes (0.76) e costuras foscas (0.28)
+    sm = np.clip((0.76 - 0.48*seam)*255, 0, 255)
+    save(np.dstack([np.zeros((1024,1024)), np.zeros((1024,1024)), np.zeros((1024,1024)), sm]), 'Bola_MetallicSmoothness.png')
+    print('bola pbr ok')
+except Exception as e:
+    print('bola pbr skip:', e)
 # ondulacao da poça (normal tileavel)
 h=np.zeros((512,512)); yy,xx=np.mgrid[0:512,0:512]
 for i in range(40):

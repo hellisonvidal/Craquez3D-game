@@ -86,11 +86,12 @@ namespace Craquez
             // o contato bola–gramado (quique, atrito, rolamento) é resolvido em BallPhysics; aqui só sustenta
             Compat.SetPhysicsMaterial(box, "Gramado", 0f, 0f, 0f, 2);
 
-            // ---------- alambrado invisível (impede a bola de sair do complexo)
-            AddWall(root.transform, new Vector3(Arena.FenceX + 0.5f, 3f, 0f), new Vector3(1f, 6f, Arena.FenceZ * 2f + 2f));
-            AddWall(root.transform, new Vector3(-Arena.FenceX - 0.5f, 3f, 0f), new Vector3(1f, 6f, Arena.FenceZ * 2f + 2f));
-            AddWall(root.transform, new Vector3(0f, 3f, Arena.FenceZ + 0.5f), new Vector3(Arena.FenceX * 2f + 2f, 6f, 1f));
-            AddWall(root.transform, new Vector3(0f, 3f, -Arena.FenceZ - 0.5f), new Vector3(Arena.FenceX * 2f + 2f, 6f, 1f));
+            // ---------- alambrado invisível (36 m de altura + teto invisível: impede 100% que a bola saia do complexo)
+            AddWall(root.transform, new Vector3(Arena.FenceX + 0.5f, 18f, 0f), new Vector3(1.5f, 36f, Arena.FenceZ * 2f + 3f));
+            AddWall(root.transform, new Vector3(-Arena.FenceX - 0.5f, 18f, 0f), new Vector3(1.5f, 36f, Arena.FenceZ * 2f + 3f));
+            AddWall(root.transform, new Vector3(0f, 18f, Arena.FenceZ + 0.5f), new Vector3(Arena.FenceX * 2f + 3f, 36f, 1.5f));
+            AddWall(root.transform, new Vector3(0f, 18f, -Arena.FenceZ - 0.5f), new Vector3(Arena.FenceX * 2f + 3f, 36f, 1.5f));
+            AddWall(root.transform, new Vector3(0f, 36.5f, 0f), new Vector3(Arena.FenceX * 2f + 3f, 1.5f, Arena.FenceZ * 2f + 3f));
             return root;
         }
 

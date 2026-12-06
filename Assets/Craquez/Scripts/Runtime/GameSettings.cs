@@ -140,7 +140,10 @@ namespace Craquez
             Application.targetFrameRate = q == QualidadeGrafica.Baixa ? 30 : 60;
             // qualidade baixa: texturas na metade da resolução (menos memória e banda nos celulares fracos)
             QualitySettings.globalTextureMipmapLimit = q == QualidadeGrafica.Baixa ? 1 : 0;
+            QualitySettings.anisotropicFiltering = q == QualidadeGrafica.Baixa ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null)
+                urp.msaaSampleCount = q == QualidadeGrafica.Baixa ? 1 : (q == QualidadeGrafica.Media ? 2 : 4);
             if (Platform.IsTv)
             {
                 // TV (Google TV / Android TV 4K): mantém a tela na resolução nativa (menus e placar nítidos em 4K)

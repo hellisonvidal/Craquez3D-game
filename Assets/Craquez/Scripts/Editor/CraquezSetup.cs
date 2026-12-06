@@ -223,8 +223,8 @@ namespace Craquez.EditorTools
 
         /// <summary>Jogadas ofensivas, passes e domínio nativos do jogador gerados por tools/blender/jogadoranim/build.py.</summary>
         static readonly string[] Jogadas = { "FintaCorpoDir", "FintaCorpoEsq", "PedaladaDir", "PedaladaEsq", "PuxadaDir", "PuxadaEsq", "Arrancada", "Freada", "PasseCurto", "PasseLongo", "DominioCurto" };
-        static readonly string[] ClipesNativosJogador = { "Parado", "FintaCorpoDir", "FintaCorpoEsq", "PedaladaDir", "PedaladaEsq", "PuxadaDir", "PuxadaEsq", "Arrancada", "Freada", "Queda", "QuedaCostas", "CaidoDor", "Levantar", "PasseCurto", "PasseLongo", "DominioCurto" };
-        static readonly string[] ClipesNativosGoleiro = { "GK_Parado", "GK_Pronto", "GK_DeslocarDir", "GK_DeslocarEsq", "GK_Andar", "GK_Correr", "GK_Recuar", "GK_Mergulho", "GK_Caido", "GK_Levantar", "GK_Salto", "GK_Soco", "GK_Defesa", "GK_Carrinho", "GK_Lancar", "GK_Chutao" };
+        static readonly string[] ClipesNativosJogador = { "Parado", "FintaCorpoDir", "FintaCorpoEsq", "PedaladaDir", "PedaladaEsq", "PuxadaDir", "PuxadaEsq", "Arrancada", "Freada", "Queda", "QuedaCostas", "CaidoDor", "Levantar", "PasseCurto", "PasseLongo", "DominioCurto", "Lateral" };
+        static readonly string[] ClipesNativosGoleiro = { "GK_Parado", "GK_Pronto", "GK_DeslocarDir", "GK_DeslocarEsq", "GK_Andar", "GK_Correr", "GK_Recuar", "GK_Mergulho", "GK_Caido", "GK_Levantar", "GK_Salto", "GK_Soco", "GK_Defesa", "GK_Carrinho", "GK_Lancar", "GK_Chutao", "GK_TiroDeMeta" };
 
         static void ReimportAll()
         {
@@ -304,10 +304,10 @@ namespace Craquez.EditorTools
                 AssetDatabase.CreateAsset(asset, pPath);
             }
             asset.supportsHDR = true;
-            asset.msaaSampleCount = 2;
+            asset.msaaSampleCount = 4;
             asset.renderScale = 1f;
-            asset.shadowDistance = 70f;
-            asset.shadowCascadeCount = 2;
+            asset.shadowDistance = 88f;
+            asset.shadowCascadeCount = 4;
             // supportsSoftShadows é somente leitura no URP 17: grava o campo serializado
             var so = new SerializedObject(asset);
             var soft = so.FindProperty("m_SoftShadowsSupported");
@@ -323,6 +323,7 @@ namespace Craquez.EditorTools
             {
                 QualitySettings.SetQualityLevel(i, false);
                 QualitySettings.renderPipeline = asset;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
             }
             QualitySettings.SetQualityLevel(current, false);
             return asset;
@@ -400,20 +401,20 @@ namespace Craquez.EditorTools
         {
             var d = new Dictionary<string, Material>();
             // Smoothness = 1.0f porque o canal Alpha do mapa MetallicSmoothness já contém o inverso exato do Roughness do Meshy (1 - Roughness)
-            d["Jogador"] = Lit("Jogador", T("Uniformes/A_Casa") ?? T("Jogador_Albedo"), T("Jogador_Normal"), T("Jogador_MetallicSmoothness"), Color.white, 1.0f, 0f, 1.0f);
-            d["Goleiro"] = Lit("Goleiro", T("Uniformes/B_GoleiroCasa") ?? T("Goleiro_Albedo"), T("Goleiro_Normal"), T("Goleiro_MetallicSmoothness"), Color.white, 1.0f, 0f, 1.0f);
+            d["Jogador"] = Lit("Jogador", T("Uniformes/A_Casa") ?? T("Jogador_Albedo"), T("Jogador_Normal"), T("Jogador_MetallicSmoothness"), Color.white, 1.0f, 0f, 1.08f);
+            d["Goleiro"] = Lit("Goleiro", T("Uniformes/B_GoleiroCasa") ?? T("Goleiro_Albedo"), T("Goleiro_Normal"), T("Goleiro_MetallicSmoothness"), Color.white, 1.0f, 0f, 1.08f);
             // cabeça separada: rosto (foto sintética projetada, tools/rostos.py) e cabelos 3D (tools/blender/cabeca_cabelos.py)
             var rostoPadrao = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Resources/Rostos/Jogador/Rosto_25.jpg");
             var rostoPadraoGk = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Resources/Rostos/Goleiro/Rosto_25.jpg");
-            d["Rosto"] = faceJogador = Lit("Rosto", rostoPadrao, null, null, Color.white, 0.32f);
-            d["RostoGoleiro"] = faceGoleiro = Lit("RostoGoleiro", rostoPadraoGk, null, null, Color.white, 0.32f);
-            d["Cabelo"] = cabeloMat = Lit("Cabelo", T("Cabelo_Albedo"), T("Cabelo_Normal"), null, new Color(0.16f, 0.12f, 0.1f), 0.38f, 0f, 0.7f);
-            d["Bola"] = Lit("Bola", T("Bola_Albedo"), T("Bola_Normal"), T("Bola_MetallicSmoothness"), Color.white, 0.75f);
-            d["Estadio"] = Lit("Estadio", T("Estadio_Albedo"), T("Estadio_Normal"), T("Estadio_MetallicSmoothness"), Color.white, 0.4f, 0f, 0.8f);
-            d["GramaClara"] = Lit("GramaClara", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.92f, 1f, 0.9f), 0.12f, 0f, 0.6f);
-            d["GramaEscura"] = Lit("GramaEscura", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.76f, 0.87f, 0.72f), 0.12f, 0f, 0.6f);
-            d["Linhas"] = Lit("Linhas", null, null, null, new Color(0.93f, 0.93f, 0.9f), 0.25f);
-            d["Trave"] = Lit("Trave", null, null, null, new Color(0.96f, 0.96f, 0.96f), 0.7f, 0.05f);
+            d["Rosto"] = faceJogador = Lit("Rosto", rostoPadrao, null, null, Color.white, 0.34f);
+            d["RostoGoleiro"] = faceGoleiro = Lit("RostoGoleiro", rostoPadraoGk, null, null, Color.white, 0.34f);
+            d["Cabelo"] = cabeloMat = Lit("Cabelo", T("Cabelo_Albedo"), T("Cabelo_Normal"), null, new Color(0.16f, 0.12f, 0.1f), 0.38f, 0f, 0.75f);
+            d["Bola"] = Lit("Bola", T("Bola_Albedo"), T("Bola_Normal"), T("Bola_MetallicSmoothness"), Color.white, 0.96f, 0f, 0.88f);
+            d["Estadio"] = Lit("Estadio", T("Estadio_Albedo"), T("Estadio_Normal"), T("Estadio_MetallicSmoothness"), Color.white, 0.42f, 0f, 0.85f);
+            d["GramaClara"] = Lit("GramaClara", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.93f, 1f, 0.91f), 0.14f, 0f, 0.78f);
+            d["GramaEscura"] = Lit("GramaEscura", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.77f, 0.88f, 0.73f), 0.14f, 0f, 0.78f);
+            d["Linhas"] = Lit("Linhas", null, null, null, new Color(0.95f, 0.95f, 0.93f), 0.25f);
+            d["Trave"] = Lit("Trave", null, null, null, new Color(0.97f, 0.97f, 0.97f), 0.74f, 0.06f);
 
             var rede = Lit("Rede", T("Rede"), null, null, Color.white, 0.2f);
             rede.SetTextureScale("_BaseMap", new Vector2(1.04f, 1.04f));
@@ -703,7 +704,7 @@ namespace Craquez.EditorTools
             AddClipState(sm, "Atingido", QClip("UAL1", "Hit_Chest"), 1.2f, loco, 0.8f, 0.18f);
             AddClipState(sm, "AtingidoCabeca", QClip("UAL1", "Hit_Head"), 1.2f, loco, 0.8f, 0.18f);
             AddClipState(sm, "Empurrado", QClip("UAL2", "Idle_Shield_Break") ?? QClip("UAL1", "Hit_Chest"), 1.2f, loco, 0.85f, 0.2f);
-            AddClipState(sm, "Lateral", QClip("UAL2", "OverhandThrow"), 1.1f, loco, 0.92f, 0.2f);
+            AddClipState(sm, "Lateral", Clip("Jogador/Jogadas", "Lateral") ?? QClip("UAL2", "OverhandThrow"), 1.08f, loco, 0.92f, 0.18f);
             AddClipState(sm, "Comemorar", QClip("UAL1", "Dance_Loop"), 1f, null, 0f, 0f);
             AddClipState(sm, "ComemorarSim", QClip("UAL2", "Yes"), 1f, loco, 0.95f, 0.25f);
             AddClipState(sm, "Reclamar", QClip("UAL2", "Idle_No_Loop"), 1f, loco, 1.6f, 0.25f);
@@ -831,6 +832,10 @@ namespace Craquez.EditorTools
             puntBall.motion = GkClip("GK_Chutao");
             puntBall.speed = 1.1f;
 
+            var goalKickBall = sm.AddState("GK_TiroDeMeta");
+            goalKickBall.motion = GkClip("GK_TiroDeMeta") ?? GkClip("GK_Chutao");
+            goalKickBall.speed = 1.05f;
+
             var directWall = sm.AddState("GK_Orientar");
             directWall.motion = Clip("Goleiro", "GK_Orientar");
 
@@ -859,6 +864,7 @@ namespace Craquez.EditorTools
             var t4 = dive.AddTransition(getUp); t4.hasExitTime = true; t4.exitTime = 0.97f; t4.duration = 0.2f;
             var t5 = throwBall.AddTransition(loco); t5.hasExitTime = true; t5.exitTime = 0.92f; t5.duration = 0.25f;
             var t6 = puntBall.AddTransition(loco); t6.hasExitTime = true; t6.exitTime = 0.90f; t6.duration = 0.25f;
+            var t6b = goalKickBall.AddTransition(loco); t6b.hasExitTime = true; t6b.exitTime = 0.92f; t6b.duration = 0.22f;
             var t7 = directWall.AddTransition(loco); t7.hasExitTime = true; t7.exitTime = 0.95f; t7.duration = 0.25f;
             var t8 = placeBall.AddTransition(loco); t8.hasExitTime = true; t8.exitTime = 0.95f; t8.duration = 0.2f;
             var t9 = missReact.AddTransition(loco); t9.hasExitTime = true; t9.exitTime = 0.95f; t9.duration = 0.25f;
@@ -1089,7 +1095,7 @@ namespace Craquez.EditorTools
             {
                 var data = cam.GetUniversalAdditionalCameraData();
                 data.renderPostProcessing = true;
-                data.antialiasing = AntialiasingMode.None;
+                data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
                 data.renderShadows = true;
             }
             catch (Exception e) { Debug.LogWarning("[Craquez 3D] Dados URP da câmera: " + e.Message); }
@@ -1326,7 +1332,7 @@ namespace Craquez.EditorTools
     [InitializeOnLoad]
     static class CraquezAutoSetup
     {
-        const int SetupSchema = 4;
+        const int SetupSchema = 5;
 
         static string Key() { return "craquez.setup.stamp." + Application.dataPath.GetHashCode(); }
         static string Stamp() { return CraquezSetup.ReadVersion() + "#" + SetupSchema; }

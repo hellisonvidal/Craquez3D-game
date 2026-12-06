@@ -218,3 +218,25 @@ PK_FOL = merge(leg('Left', 12, 26, 4, 8), leg('Right', 68, 32, -8, -4, -8),
                arm('Left', -52, -12, 56), arm('Right', -42, 42, 58),
                spine(2, side=-10, twist=26, neck=4, head=0), {'Hips': [('F', -6), ('U', 22)]})
 PK_FOL_H = (-0.04, 0.06, -0.04)
+
+# ---- 15. Tiro de Meta no gramado (GK_TiroDeMeta: Regra 16 IFAB — mãos 100% livres ao lado do corpo, batida limpa com o pé!)
+TM_PREP = merge(leg('Left', 14, 24, 8, 7), leg('Right', -8, 22, -4, 7),
+                arm('Left', -64, 14, 34), arm('Right', -66, 10, 32),
+                spine(12, neck=6, head=-10))
+TM_PREP_H = (-0.02, -0.08, -0.04)
+
+TM_ARMAR = merge(leg('Left', 36, 48, 14, 11), leg('Right', -38, 86, -24, 10, -10),
+                 arm('Left', -22, 40, 32), arm('Right', -56, -32, 46),
+                 spine(10, side=-12, twist=-20, neck=6, head=-8), {'Hips': [('F', -10), ('U', -18)]})
+TM_ARMAR_H = (-0.06, -0.02, -0.09)
+
+TM_IMPACTO = merge(leg('Left', 22, 34, 8, 9), leg('Right', 40, 14, -20, 6, -14),
+                   arm('Left', -34, 18, 44), arm('Right', -50, 26, 46),
+                   spine(6, side=-14, twist=18, neck=6, head=-4), {'Hips': [('F', -12), ('U', 16)]})
+TM_IMPACTO_H = (-0.05, 0.04, -0.05)
+
+TM_FINAL = merge(leg('Left', 12, 26, 4, 8), leg('Right', 66, 32, -8, -4, -10),
+                 arm('Left', -54, -12, 56), arm('Right', -44, 40, 58),
+                 spine(2, side=-10, twist=26, neck=4, head=0), {'Hips': [('F', -6), ('U', 22)]})
+TM_FINAL_H = (-0.04, 0.06, -0.04)
+

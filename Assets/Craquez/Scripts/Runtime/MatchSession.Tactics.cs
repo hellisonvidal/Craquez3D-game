@@ -465,11 +465,34 @@ namespace Craquez
             {
                 case TipoReinicio.Saida:
                     {
-                        // cada time no seu campo; quem não tem a saída fora do círculo central
+                        // Regra 8 IFAB atual: TODOS os atletas (exceto o cobrador) ficam no seu próprio campo,
+                        // e todos os adversários — e demais companheiros — fora do círculo central (raio >= 9,15 m)!
                         float f = t.Fwd(p);
-                        if (f > -1f) p = new Vector3(-1.5f * t.attackDir, 0f, p.z);
-                        if (!attacking && p.magnitude < 9.6f) p = p.sqrMagnitude > 0.01f ? p.normalized * 9.8f : -t.Forward * 9.8f;
-                        if (attacking && m == ClosestTo(t, spot - t.Forward * 9f, false, r.taker)) p = spot - t.Forward * 8f + new Vector3(0f, 0f, 3f);
+                        if (f > -1.2f) p = new Vector3(-1.8f * t.attackDir, 0f, p.z);
+                        if (attacking && m == ClosestTo(t, spot - t.Forward * 10f, false, r.taker))
+                        {
+                            // Companheiro de apoio imediato posicionado atrás da linha do círculo central para receber o toque
+                            p = spot - t.Forward * 10.2f + new Vector3(0f, 0f, 3.2f);
+                        }
+                        if (!attacking && p.magnitude < 10.2f)
+                        {
+                            Vector3 dirOut = p.sqrMagnitude > 0.04f ? p.normalized : -t.Forward;
+                            if (t.Fwd(dirOut) > -0.15f)
+                                dirOut = new Vector3(-0.35f * t.attackDir, 0f, Mathf.Sign(p.z == 0f ? 1f : p.z)).normalized;
+                            p = dirOut * 10.4f;
+                            if (t.Fwd(p) > -1.2f)
+                            {
+                                float xOwn = -1.5f * t.attackDir;
+                                float minZ = Mathf.Sqrt(Mathf.Max(4f, 10.4f * 10.4f - xOwn * xOwn));
+                                p = new Vector3(xOwn, 0f, Mathf.Sign(p.z == 0f ? 1f : p.z) * minZ);
+                            }
+                        }
+                        else if (attacking && p.magnitude < 9.6f)
+                        {
+                            Vector3 dirOwn = p.sqrMagnitude > 0.04f ? p.normalized : -t.Forward;
+                            if (t.Fwd(dirOwn) > -0.2f) dirOwn = (-t.Forward * 0.8f + new Vector3(0f, 0f, Mathf.Sign(p.z == 0f ? 1f : p.z) * 0.6f)).normalized;
+                            p = dirOwn * 9.8f;
+                        }
                         break;
                     }
                 case TipoReinicio.Escanteio:
@@ -538,16 +561,32 @@ namespace Craquez
                         // Regra 8 atual (Bola ao chão): todos os demais atletas de ambos os times a pelo menos 4 m da bola
                         if (Vector3.Distance(p, spot) < 4.4f)
                         {
+                            Vector3 inward = -t.Forward;
                             Vector3 away = Flat(p - spot);
-                            if (away.sqrMagnitude < 0.01f) away = -t.Forward;
+                            if (away.sqrMagnitude < 0.01f) away = inward;
                             p = spot + away.normalized * 4.6f;
                         }
                         break;
                     }
                 case TipoReinicio.Lateral:
                     {
-                        // Regra 15: adversários a pelo menos 2 m do ponto de cobrança na linha lateral
-                        if (!attacking && Vector3.Distance(p, spot) < 2.6f) p = spot + new Vector3(0f, 0f, -Mathf.Sign(spot.z) * 3f);
+                        float inSign = -Mathf.Sign(spot.z == 0f ? 1f : spot.z);
+                        if (attacking)
+                        {
+                            // Aproxima 2 companheiros na lateral para receber a cobrança com as mãos com linha limpa!
+                            var optShort = ClosestTo(t, spot + new Vector3(0f, 0f, inSign * 7f), true, r.taker);
+                            var optAhead = ClosestTo(t, spot + t.Forward * 10f + new Vector3(0f, 0f, inSign * 8f), true, r.taker);
+                            if (m == optShort)
+                                p = spot + t.Forward * 2.5f + new Vector3(0f, 0f, inSign * 7.5f);
+                            else if (m == optAhead)
+                                p = spot + t.Forward * 11.5f + new Vector3(0f, 0f, inSign * 9.0f);
+                        }
+                        else
+                        {
+                            // Regra 15 IFAB: adversários a pelo menos 2 m do ponto de cobrança na linha lateral
+                            if (Vector3.Distance(p, spot) < 3.2f)
+                                p = spot + new Vector3(0f, 0f, inSign * 3.6f);
+                        }
                         break;
                     }
             }

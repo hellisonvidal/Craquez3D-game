@@ -198,3 +198,25 @@ DOM_AMORTECE = merge(leg('Left', 22, 38, 10, 5), leg('Right', 18, 38, 8, 7, -14)
                      arm('Left', -60, 18, 52), arm('Right', -62, 18, 52),
                      spine(12, side=-2, twist=0, neck=5, head=-4))
 DOM_AMORTECE_H = (-0.01, -0.02, -0.06)
+
+# ---- cobrança de lateral regulamentar (Regra 15 IFAB: duas mãos na bola atrás/sobre a cabeça e dois pés sobre/atrás da linha!)
+LAT_CARREGA = merge(leg('Left', 18, 30, 8, 7), leg('Right', -4, 24, -6, 7),
+                    arm('Left', 68, 42, 72, 12, 10), arm('Right', 68, 42, 72, 12, 10),
+                    spine(6, neck=-6, head=-8))
+LAT_CARREGA_H = (0.0, 0.0, -0.04)
+
+LAT_ARCO = merge(leg('Left', 26, 36, 10, 7), leg('Right', -12, 28, -10, 7),
+                 arm('Left', 92, -16, 108, 18, 16), arm('Right', 92, -16, 108, 18, 16),
+                 spine(-22, neck=-14, head=-10))
+LAT_ARCO_H = (0.0, -0.04, -0.05)
+
+LAT_SOLTA = merge(leg('Left', 32, 38, 12, 7), leg('Right', -16, 22, -14, 7),
+                  arm('Left', 54, 62, 24, 14, -18), arm('Right', 54, 62, 24, 14, -18),
+                  spine(24, neck=8, head=4))
+LAT_SOLTA_H = (0.0, 0.06, -0.06)
+
+LAT_FINAL = merge(leg('Left', 28, 36, 10, 6), leg('Right', 0, 26, -6, 6),
+                  arm('Left', -12, 68, 32, 4, -22), arm('Right', -12, 68, 32, 4, -22),
+                  spine(28, neck=10, head=6))
+LAT_FINAL_H = (0.0, 0.08, -0.07)
+

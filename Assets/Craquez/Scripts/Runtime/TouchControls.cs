@@ -4,19 +4,19 @@ using UnityEngine;
 namespace Craquez
 {
     /// <summary>
-    /// Controles de toque estilo eFootball Mobile Clássico (4 botões em diamante ergonômico + gestos de deslizar):
-    /// - Esquerda: Analógico virtual (Flutuante, Fixo ou Ancorado).
+    /// Controles de toque estilo eFootball Mobile Clássico (losango ergonômico de 4 botões + gestos de deslizar):
+    /// - Esquerda: Analógico virtual respeitando Screen.safeArea (Flutuante, Fixo ou Ancorado).
     /// - Direita (Com a Bola - Ataque):
-    ///     * CHUTE (baixo/direita): tocar/segurar = Chute; deslizar p/ baixo = Chute Colocado; deslizar p/ cima = Cavadinha.
-    ///     * PASSE (esquerda): tocar/segurar = Passe Rasteiro; deslizar p/ cima = Passe Alto / Cruzamento.
+    ///     * PASSE (baixo): tocar/segurar = Passe Rasteiro; deslizar p/ cima = Cruzamento / Passe Alto.
+    ///     * CHUTE (esquerda): tocar/segurar = Chute; deslizar p/ baixo = Colocado; deslizar p/ cima = Cavadinha.
     ///     * ENFIADA (topo): tocar/segurar = Passe em Profundidade; deslizar p/ cima = Profundidade Alta.
-    ///     * CORRER (direita/topo): segurar = Correr (Dash); toque duplo = Finta / Drible.
+    ///     * CORRER (direita): segurar = Correr (Dash); toque duplo / deslizar p/ cima = Finta / Drible.
     /// - Direita (Sem a Bola - Defesa):
-    ///     * PRESSÃO (esquerda): segurar = Pressão e bote; deslizar p/ cima = Cercar (Match-up).
-    ///     * CARRINHO (baixo/direita): Carrinho; deslizar p/ cima = Saída do Goleiro.
+    ///     * PRESSÃO (baixo): segurar = Pressão e bote assistido; deslizar p/ cima = Cercar (Match-up).
+    ///     * BOTE (esquerda): tocar = Bote em pé; deslizar p/ baixo = Carrinho; deslizar p/ cima = Saída do Goleiro.
     ///     * TROCAR (topo): Trocar Jogador (Cursor).
-    ///     * CORRER (direita/topo): Correr (Dash).
-    /// - Modo Goleiro (Treino): MERGULHO, DEFESA, SALTAR, SAIR.
+    ///     * CORRER (direita): Correr (Dash).
+    /// - Modo Goleiro (Treino): MERGULHAR, DEFESA, SALTAR, SAIR.
     /// </summary>
     [DefaultExecutionOrder(-200)]
     public class TouchControls : MonoBehaviour
@@ -33,8 +33,8 @@ namespace Craquez
         class Button
         {
             public string trainLabel, gkLabel, atkLabel, defLabel;
-            public string atkUpHint, atkDownHint, defUpHint;
-            public Vector2 center; // em frações de altura da tela a partir do canto inferior direito
+            public string atkUpHint, atkDownHint, defUpHint, defDownHint;
+            public Vector2 diamondOffset; // deslocamento a partir do centro do losango (em frações da altura segura)
             public float radius;
             public int finger = int.MinValue;
             public Vector2 pressStart, curPos;
@@ -49,33 +49,34 @@ namespace Craquez
         readonly List<PointerPoint> pointers = new List<PointerPoint>();
         readonly HashSet<int> seen = new HashSet<int>();
 
-        // Diamante de 4 botões estilo eFootball Mobile Clássico
-        readonly Button btnBottomRight = new Button
+        // Losango simétrico estilo gamepad / eFootball Mobile Clássico (zero sobreposição de áreas de toque):
+        // Centro do losango ancorado no canto inferior direito da área segura (safeArea)
+        readonly Button btnBottom = new Button
         {
-            trainLabel = "CHUTE", gkLabel = "MERGULHAR", atkLabel = "CHUTE", defLabel = "CARRINHO",
-            atkUpHint = "▲ CAVADINHA", atkDownHint = "▼ COLOCADO", defUpHint = "▲ GOLEIRO",
-            center = new Vector2(0.18f, 0.17f), radius = 0.095f,
-            atkColor = UiKit.Red, defColor = new Color(0.92f, 0.35f, 0.25f)
+            trainLabel = "RASTEIRO", gkLabel = "DEFESA", atkLabel = "PASSE", defLabel = "PRESSÃO",
+            atkUpHint = "▲ CRUZAR", atkDownHint = "", defUpHint = "▲ CERCAR", defDownHint = "",
+            diamondOffset = new Vector2(0f, -0.122f), radius = 0.072f,
+            atkColor = UiKit.Blue, defColor = UiKit.Green
         };
         readonly Button btnLeft = new Button
         {
-            trainLabel = "RASTEIRO", gkLabel = "DEFESA", atkLabel = "PASSE", defLabel = "PRESSÃO",
-            atkUpHint = "▲ CRUZAR", atkDownHint = "", defUpHint = "▲ CERCAR",
-            center = new Vector2(0.42f, 0.19f), radius = 0.084f,
-            atkColor = UiKit.Blue, defColor = UiKit.Green
+            trainLabel = "CHUTE", gkLabel = "MERGULHAR", atkLabel = "CHUTE", defLabel = "BOTE",
+            atkUpHint = "▲ CAVADINHA", atkDownHint = "▼ COLOCADO", defUpHint = "▲ GOLEIRO", defDownHint = "▼ CARRINHO",
+            diamondOffset = new Vector2(-0.126f, 0f), radius = 0.076f,
+            atkColor = UiKit.Red, defColor = new Color(0.94f, 0.42f, 0.22f)
         };
         readonly Button btnTop = new Button
         {
             trainLabel = "COLOCADO", gkLabel = "SALTAR", atkLabel = "ENFIADA", defLabel = "TROCAR",
-            atkUpHint = "▲ COBERTURA", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.33f, 0.40f), radius = 0.080f,
-            atkColor = UiKit.Yellow, defColor = new Color(0.20f, 0.78f, 0.90f)
+            atkUpHint = "▲ COBERTURA", atkDownHint = "", defUpHint = "", defDownHint = "",
+            diamondOffset = new Vector2(0f, 0.122f), radius = 0.070f,
+            atkColor = UiKit.Yellow, defColor = new Color(0.20f, 0.78f, 0.92f)
         };
         readonly Button btnRight = new Button
         {
             trainLabel = "CORRER", gkLabel = "SAIR", atkLabel = "CORRER", defLabel = "CORRER",
-            atkUpHint = "", atkDownHint = "", defUpHint = "",
-            center = new Vector2(0.14f, 0.41f), radius = 0.082f,
+            atkUpHint = "▲ FINTA", atkDownHint = "", defUpHint = "", defDownHint = "",
+            diamondOffset = new Vector2(0.126f, 0f), radius = 0.073f,
             atkColor = UiKit.Green, defColor = UiKit.Green
         };
         Button[] buttons;
@@ -88,14 +89,47 @@ namespace Craquez
         float skillPulseUntil = -10f;
 
         float Scale { get { return GameSettings.EscalaControles; } }
-        Vector2 StickHome { get { float H = Screen.height; return new Vector2(H * 0.26f * Scale, H * 0.24f * Scale); } }
+
+        static Rect SafeScreenRect()
+        {
+            Rect sa = Screen.safeArea;
+            if (sa.width < 64f || sa.height < 64f) return new Rect(0f, 0f, Screen.width, Screen.height);
+            return sa;
+        }
+
+        Vector2 DiamondCenter()
+        {
+            Rect sa = SafeScreenRect();
+            float H = sa.height;
+            float spreadScale = Mathf.Lerp(1f, Scale, 0.65f);
+            float marginRight = H * 0.235f * spreadScale;
+            float marginBottom = H * 0.245f * spreadScale;
+            // Garante que a borda esquerda do losango nunca invada o minimapa central (W * 0.66)
+            float minCenterX = Screen.width * 0.66f + H * 0.21f * spreadScale;
+            float cx = Mathf.Max(minCenterX, sa.xMax - marginRight);
+            cx = Mathf.Min(cx, sa.xMax - H * 0.205f * Scale);
+            float cy = sa.yMin + marginBottom;
+            return new Vector2(cx, cy);
+        }
+
+        Vector2 StickHome
+        {
+            get
+            {
+                Rect sa = SafeScreenRect();
+                float H = sa.height;
+                float s = Mathf.Lerp(1f, Scale, 0.65f);
+                return new Vector2(sa.xMin + H * 0.235f * s, sa.yMin + H * 0.245f * s);
+            }
+        }
+
         public bool Showing { get { return visible && !padHidden; } }
         GUIStyle labelStyle, subStyle;
         int styleH;
 
         void Awake()
         {
-            buttons = new[] { btnBottomRight, btnLeft, btnTop, btnRight };
+            buttons = new[] { btnBottom, btnLeft, btnTop, btnRight };
             visible = Application.isMobilePlatform && !Platform.IsTv;
         }
 
@@ -128,20 +162,22 @@ namespace Craquez
                 bool atk = ButtonAttacking(b);
                 if (b.held && b.swipe == SwipeDir.Up)
                 {
-                    if (atk && b == btnBottomRight) return "CAVADINHA";
-                    if (atk && b == btnLeft) return "CRUZAR";
-                    if (atk && b == btnTop) return "ALTO △";
-                    if (!atk && b == btnLeft) return "CERCAR";
-                    if (!atk && b == btnBottomRight) return "GOLEIRO";
+                    if (atk && b == btnLeft) return "CAVADINHA";
+                    if (atk && b == btnBottom) return "CRUZAR";
+                    if (atk && b == btnTop) return "COBERTURA";
+                    if (atk && b == btnRight) return "FINTA";
+                    if (!atk && b == btnBottom) return "CERCAR";
+                    if (!atk && b == btnLeft) return "GOLEIRO";
                 }
-                else if (b.held && b.swipe == SwipeDir.Down && atk && b == btnBottomRight)
+                else if (b.held && b.swipe == SwipeDir.Down)
                 {
-                    return "COLOCADO";
+                    if (atk && b == btnLeft) return "COLOCADO";
+                    if (!atk && b == btnLeft) return "CARRINHO";
                 }
                 return atk ? b.atkLabel : b.defLabel;
             }
             if (goalkeeperMode) return b.gkLabel;
-            if (b.held && b == btnBottomRight)
+            if (b.held && b == btnLeft)
             {
                 if (b.swipe == SwipeDir.Up) return "CAVADINHA";
                 if (b.swipe == SwipeDir.Down) return "COLOCADO";
@@ -151,12 +187,17 @@ namespace Craquez
 
         Vector2 ButtonScreen(Button b)
         {
-            float h = Screen.height * Scale;
-            return new Vector2(Screen.width - b.center.x * h, b.center.y * h);
+            Rect sa = SafeScreenRect();
+            float h = sa.height * Mathf.Lerp(1f, Scale, 0.78f);
+            return DiamondCenter() + b.diamondOffset * h;
         }
 
-        float ButtonRadius(Button b) { return b.radius * Screen.height * Scale; }
-        float StickRadius { get { return Screen.height * 0.12f * Scale; } }
+        float ButtonRadius(Button b)
+        {
+            return b.radius * SafeScreenRect().height * Mathf.Lerp(1f, Scale, 0.78f);
+        }
+
+        float StickRadius { get { return SafeScreenRect().height * 0.115f * Mathf.Lerp(1f, Scale, 0.78f); } }
 
         static bool InTopHudBar(Vector2 pos)
         {
@@ -185,7 +226,7 @@ namespace Craquez
             foreach (var b in buttons) b.held = false;
             seen.Clear();
 
-            float swipeThreshold = Screen.height * 0.045f * Scale;
+            float swipeThreshold = SafeScreenRect().height * 0.038f * Mathf.Lerp(1f, Scale, 0.7f);
 
             foreach (var p in pointers)
             {
@@ -199,9 +240,10 @@ namespace Craquez
                         b.held = true;
                         b.curPos = p.position;
                         float dy = p.position.y - b.pressStart.y;
-                        if (dy > swipeThreshold) b.swipe = SwipeDir.Up;
-                        else if (dy < -swipeThreshold) b.swipe = SwipeDir.Down;
-                        else b.swipe = SwipeDir.None;
+                        SwipeDir nextSwipe = dy > swipeThreshold ? SwipeDir.Up : (dy < -swipeThreshold ? SwipeDir.Down : SwipeDir.None);
+                        if (b == btnRight && nextSwipe == SwipeDir.Up && b.swipe != SwipeDir.Up)
+                            skillPulseUntil = Time.unscaledTime + 0.16f;
+                        b.swipe = nextSwipe;
                         claimed = true;
                         break;
                     }
@@ -214,7 +256,8 @@ namespace Craquez
                 {
                     if (b.finger != int.MinValue) continue;
                     float d = Vector2.Distance(p.position, ButtonScreen(b));
-                    if (d < ButtonRadius(b) * 1.45f && d < bestD) { best = b; bestD = d; }
+                    // 1.18 * raio: área generosa porém estritamente sem sobreposição com os vizinhos do losango
+                    if (d < ButtonRadius(b) * 1.18f && d < bestD) { best = b; bestD = d; }
                 }
                 if (best != null)
                 {
@@ -228,12 +271,12 @@ namespace Craquez
                     if (best == btnRight)
                     {
                         float now = Time.unscaledTime;
-                        if (now - lastDashTapTime < 0.28f) skillPulseUntil = now + 0.12f;
+                        if (now - lastDashTapTime < 0.28f) skillPulseUntil = now + 0.14f;
                         lastDashTapTime = now;
                     }
                     continue;
                 }
-                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.48f && p.position.y < Screen.height * 0.84f)
+                if (stickFinger == int.MinValue && p.position.x < Screen.width * 0.46f && p.position.y < Screen.height * 0.82f)
                 {
                     stickFinger = p.id; stickPos = p.position; stickAlive = true; stickSprint = false;
                     stickOrigin = GameSettings.Joystick == ModoJoystick.Fixo ? StickHome : p.position;
@@ -283,36 +326,37 @@ namespace Craquez
 
             if (matchMode)
             {
-                // Botão principal inferior direito: CHUTE (ataque) / CARRINHO (defesa)
-                if (btnBottomRight.held)
-                {
-                    if (ButtonAttacking(btnBottomRight))
-                    {
-                        InputBridge.VirtualShoot = true;
-                        if (btnBottomRight.swipe == SwipeDir.Down) InputBridge.VirtualSkill = true; // R1 + Chute = Colocado
-                        else if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualKnock = true; // L1 + Chute = Cavadinha
-                    }
-                    else
-                    {
-                        if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualKeeperRush = true;
-                        else InputBridge.VirtualSlide = true;
-                    }
-                }
-                // Botão esquerdo: PASSE (ataque) / PRESSÃO (defesa)
+                // Botão Esquerdo do losango: CHUTE (ataque) / BOTE ou CARRINHO (defesa)
                 if (btnLeft.held)
                 {
                     if (ButtonAttacking(btnLeft))
                     {
-                        if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualCross = true;
+                        InputBridge.VirtualShoot = true;
+                        if (btnLeft.swipe == SwipeDir.Down) InputBridge.VirtualSkill = true; // R1 + Chute = Colocado
+                        else if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualKnock = true; // L1 + Chute = Cavadinha
+                    }
+                    else
+                    {
+                        if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualKeeperRush = true;
+                        else if (btnLeft.swipe == SwipeDir.Down) InputBridge.VirtualSlide = true;
+                        else InputBridge.VirtualShoot = true; // Bote em pé limpo (Standing Tackle)
+                    }
+                }
+                // Botão Inferior do losango: PASSE (ataque) / PRESSÃO (defesa)
+                if (btnBottom.held)
+                {
+                    if (ButtonAttacking(btnBottom))
+                    {
+                        if (btnBottom.swipe == SwipeDir.Up) InputBridge.VirtualCross = true;
                         else { InputBridge.VirtualPass = true; InputBridge.VirtualLow = true; }
                     }
                     else
                     {
-                        if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualMatchUp = true;
+                        if (btnBottom.swipe == SwipeDir.Up) InputBridge.VirtualMatchUp = true;
                         else { InputBridge.VirtualPressure = true; InputBridge.VirtualLow = true; }
                     }
                 }
-                // Botão topo: ENFIADA (ataque) / TROCAR (defesa)
+                // Botão Topo do losango: ENFIADA (ataque) / TROCAR (defesa)
                 if (btnTop.held)
                 {
                     if (ButtonAttacking(btnTop))
@@ -330,20 +374,20 @@ namespace Craquez
             }
             else if (goalkeeperMode)
             {
-                InputBridge.VirtualShoot = btnBottomRight.held;
-                InputBridge.VirtualFinesse = btnLeft.held;
+                InputBridge.VirtualShoot = btnLeft.held;
+                InputBridge.VirtualFinesse = btnBottom.held;
                 InputBridge.VirtualChip = btnTop.held;
             }
             else
             {
                 // Arena de Treino (Atacante)
-                if (btnBottomRight.held)
+                if (btnLeft.held)
                 {
-                    if (btnBottomRight.swipe == SwipeDir.Down) InputBridge.VirtualFinesse = true;
-                    else if (btnBottomRight.swipe == SwipeDir.Up) InputBridge.VirtualChip = true;
+                    if (btnLeft.swipe == SwipeDir.Down) InputBridge.VirtualFinesse = true;
+                    else if (btnLeft.swipe == SwipeDir.Up) InputBridge.VirtualChip = true;
                     else InputBridge.VirtualShoot = true;
                 }
-                InputBridge.VirtualLow = btnLeft.held;
+                InputBridge.VirtualLow = btnBottom.held;
                 InputBridge.VirtualFinesse = InputBridge.VirtualFinesse || btnTop.held;
             }
         }
@@ -352,7 +396,9 @@ namespace Craquez
         public bool Covers(Vector2 screenPos)
         {
             if (!Showing) return false;
-            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.45f) return true;
+            Vector2 stickCenter = stickFinger != int.MinValue ? stickOrigin : StickHome;
+            if (Vector2.Distance(screenPos, stickCenter) < StickRadius * 1.35f) return true;
+            foreach (var b in buttons) if (Vector2.Distance(screenPos, ButtonScreen(b)) < ButtonRadius(b) * 1.25f) return true;
             return false;
         }
 
@@ -368,13 +414,13 @@ namespace Craquez
                     font = Compat.DefaultFont(),
                     alignment = TextAnchor.MiddleCenter,
                     fontStyle = FontStyle.Bold,
-                    fontSize = Mathf.RoundToInt(H * 0.022f),
+                    fontSize = Mathf.RoundToInt(H * 0.0195f),
                     wordWrap = false,
                     clipping = TextClipping.Overflow
                 };
                 subStyle = new GUIStyle(labelStyle)
                 {
-                    fontSize = Mathf.RoundToInt(H * 0.014f),
+                    fontSize = Mathf.RoundToInt(H * 0.0125f),
                 };
             }
 
@@ -388,16 +434,20 @@ namespace Craquez
                 k = o + Vector2.ClampMagnitude(dk, R);
             }
             Vector2 og = new Vector2(o.x, H - o.y), kg = new Vector2(k.x, H - k.y);
-            float act = stickFinger != int.MinValue ? 1f : 0.55f;
-            UiKit.Disc(og, R, new Color(0.02f, 0.05f, 0.14f, 0.35f * act));
-            UiKit.RingAt(og, R, new Color(1f, 1f, 1f, 0.35f * act));
-            UiKit.RingAt(og, R * 0.62f, new Color(1f, 1f, 1f, 0.12f * act));
+            float act = stickFinger != int.MinValue ? 1f : 0.62f;
+            UiKit.Disc(og, R * 1.04f, new Color(0.02f, 0.05f, 0.14f, 0.44f * act));
+            UiKit.RingAt(og, R, new Color(1f, 1f, 1f, 0.42f * act));
+            UiKit.RingAt(og, R * 0.58f, new Color(1f, 1f, 1f, 0.14f * act));
             if (GameSettings.CorrerNoAnalogico)
-                UiKit.RingAt(og, R * 1.12f, stickSprint ? UiKit.A(UiKit.Green, 0.95f) : new Color(1f, 1f, 1f, 0.1f * act));
-            UiKit.Disc(kg, R * 0.42f, new Color(1f, 1f, 1f, 0.75f * act));
-            UiKit.RingAt(kg, R * 0.42f, UiKit.A(UiKit.Cyan, 0.9f * act));
+                UiKit.RingAt(og, R * 1.12f, stickSprint ? UiKit.A(UiKit.Green, 0.95f) : new Color(1f, 1f, 1f, 0.12f * act));
+            UiKit.Disc(kg, R * 0.40f, new Color(1f, 1f, 1f, 0.82f * act));
+            UiKit.RingAt(kg, R * 0.40f, UiKit.A(UiKit.Cyan, 0.92f * act));
 
-            // 4 botões eFootball à direita
+            // Guia central discreta do losango de botões
+            Vector2 dc = DiamondCenter();
+            UiKit.Disc(new Vector2(dc.x, H - dc.y), H * 0.008f, new Color(1f, 1f, 1f, 0.16f));
+
+            // 4 botões eFootball em losango à direita
             foreach (var b in buttons)
             {
                 bool atk = ButtonAttacking(b);
@@ -405,29 +455,31 @@ namespace Craquez
                 Vector2 c = ButtonScreen(b);
                 Vector2 g = new Vector2(c.x, H - c.y);
                 if (b.held && b.swipe != SwipeDir.None)
-                    g.y += (b.swipe == SwipeDir.Up ? -1f : 1f) * H * 0.012f;
+                    g.y += (b.swipe == SwipeDir.Up ? -1f : 1f) * H * 0.011f;
 
-                float r = ButtonRadius(b) * (1f - 0.07f * b.pressAnim);
-                UiKit.Disc(g + new Vector2(0f, r * 0.08f), r * 1.04f, new Color(0f, 0f, 0f, 0.32f));
-                Color fill = Color.Lerp(UiKit.A(baseCol, 0.46f), UiKit.A(baseCol, 0.92f), b.pressAnim);
+                float r = ButtonRadius(b) * (1f - 0.06f * b.pressAnim);
+                // Sombra e base escura translúcida para alto contraste sobre o gramado e camisas claras
+                UiKit.Disc(g + new Vector2(0f, r * 0.08f), r * 1.06f, new Color(0.01f, 0.03f, 0.09f, 0.52f));
+                Color fill = Color.Lerp(UiKit.A(baseCol, 0.62f), UiKit.A(baseCol, 0.95f), b.pressAnim);
                 UiKit.Disc(g, r, fill);
-                UiKit.Disc(g - new Vector2(0f, r * 0.25f), r * 0.58f, new Color(1f, 1f, 1f, 0.08f + 0.06f * b.pressAnim));
-                UiKit.RingAt(g, r, new Color(1f, 1f, 1f, 0.58f + 0.4f * b.pressAnim));
+                UiKit.Disc(g, r * 0.78f, new Color(0.02f, 0.05f, 0.12f, 0.24f * (1f - b.pressAnim)));
+                UiKit.RingAt(g, r, b.held && b.swipe != SwipeDir.None ? UiKit.Yellow : new Color(1f, 1f, 1f, 0.72f + 0.28f * b.pressAnim));
 
                 string text = Label(b);
                 int keep = labelStyle.fontSize;
-                if (b == btnBottomRight) labelStyle.fontSize = Mathf.RoundToInt(keep * 1.15f);
-                UiKit.Text(new Rect(g.x - r * 1.6f, g.y - r, r * 3.2f, r * 2f), text, labelStyle, Color.white, Mathf.Max(1f, H * 0.002f));
+                if (b == btnLeft && (!matchMode || atk)) labelStyle.fontSize = Mathf.RoundToInt(keep * 1.08f);
+                UiKit.Text(new Rect(g.x - r * 1.45f, g.y - r, r * 2.9f, r * 2f), text, labelStyle, Color.white, Mathf.Max(1f, H * 0.0022f));
                 labelStyle.fontSize = keep;
 
-                // Indicador sutil de deslizar (estilo eFootball Mobile)
-                if (!b.held && matchMode)
+                // Sub-rótulos legíveis dos gestos de deslizar (ex.: ▲ CRUZAR, ▼ COLOCADO, ▼ CARRINHO)
+                if (!b.held && (matchMode || (!goalkeeperMode && b == btnLeft)))
                 {
-                    string upHint = atk ? b.atkUpHint : b.defUpHint;
+                    string upHint = (!matchMode || atk) ? b.atkUpHint : b.defUpHint;
+                    string downHint = (!matchMode || atk) ? b.atkDownHint : b.defDownHint;
                     if (!string.IsNullOrEmpty(upHint))
-                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y - r * 1.30f, r * 3f, r * 0.4f), "▲", subStyle, new Color(1f, 1f, 1f, 0.45f), 0f);
-                    if (atk && !string.IsNullOrEmpty(b.atkDownHint))
-                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y + r * 0.90f, r * 3f, r * 0.4f), "▼", subStyle, new Color(1f, 1f, 1f, 0.45f), 0f);
+                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y - r * 1.34f, r * 3f, r * 0.36f), upHint, subStyle, new Color(1f, 1f, 1f, 0.78f), 1f);
+                    if (!string.IsNullOrEmpty(downHint))
+                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y + r * 0.98f, r * 3f, r * 0.36f), downHint, subStyle, new Color(1f, 1f, 1f, 0.78f), 1f);
                 }
             }
         }

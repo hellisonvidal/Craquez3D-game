@@ -106,6 +106,7 @@ CLIPS = {
     "GK_Carrinho":    [(0, P("READY")), (6, P("K_DROP")), (14, P("K_SPREAD")), (24, P("K_SPREAD")), (32, P("G_KNEEL"))],
     "GK_Lancar":      [(0, P("B_HUG")), (8, P("TH_WIND")), (16, P("TH_REL")), (24, P("TH_FOL")), (34, P("READY"))],
     "GK_Chutao":      [(0, P("B_HUG")), (8, P("PK_DROP")), (14, P("PK_HIT")), (21, P("PK_FOL")), (30, P("READY"))],
+    "GK_TiroDeMeta":  [(0, P("TM_PREP")), (7, P("TM_ARMAR")), (13, P("TM_IMPACTO")), (20, P("TM_FINAL")), (30, P("IDLE_A"))],
 }
 
 only = os.environ.get("ONLY")

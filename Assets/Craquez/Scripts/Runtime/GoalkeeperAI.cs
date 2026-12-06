@@ -793,7 +793,7 @@ namespace Craquez
 
             // 3) Saída do gol: bola solta na área, 1x1 cara a cara ou comando manual △ (externalRushRequest)
             bool rushingOut = false;
-            if (!ball.IsHeld && !claimingCross && dist < 21f)
+            if (!ball.IsHeld && !claimingCross && dist < 21f && Time.time >= ownKickIgnoreUntil)
             {
                 float nearestOpp = opponentDistance != null ? opponentDistance(bp) : 99f;
                 float myDist = Vector3.Distance(transform.position, new Vector3(bp.x, 0f, bp.z));
@@ -1015,8 +1015,11 @@ namespace Craquez
 
         void FixedUpdate()
         {
+            // Bola saindo para o campo (+Out) não é chute contra o próprio gol: evita que o goleiro agarre seu próprio tiro de meta!
+            bool movingTowardOwnGoal = ball != null && ball.Velocity.x * Mathf.Sign(side) > 0.6f;
             bool activeShot = ball != null && !ball.IsHeld && State != Estado.ComBola && !resolved &&
-                              (State == Estado.Defendendo || shotInFlight || Time.time - ball.LastKickTime < 3.5f || ball.Velocity.x * Mathf.Sign(side) > 1.0f);
+                              (State == Estado.Defendendo ||
+                               ((shotInFlight || Time.time - ball.LastKickTime < 3.5f) && movingTowardOwnGoal));
             if (!activeShot)
             {
                 havePrev = false;
@@ -1244,19 +1247,21 @@ namespace Craquez
             repo = Reposicao.Nenhuma;
         }
 
-        /// <summary>Regra 16 IFAB (Tiro de Meta atual): bola imóvel no gramado na pequena área, batida com o pé (curta na área ou longa).</summary>
+        float ownKickIgnoreUntil = -10f;
+
+        /// <summary>Regra 16 IFAB (Tiro de Meta atual): bola imóvel no gramado na pequena área, batida SEMPRE com o pé (curta na área ou longa).</summary>
         public void TakeGoalKick(Vector3 ballSpot)
         {
             diving = false;
             resolved = true;
             shotInFlight = false;
-            forbidHands = false;
+            forbidHands = true; // Nunca usa as mãos durante nem logo após a cobrança do tiro de meta (Regra 16 IFAB)!
             SetCapsuleStanding(true);
             goalKickSpot = new Vector3(ballSpot.x, Arena.BallRadius, ballSpot.z);
-            ball.PlaceAt(goalKickSpot);
+            if (ball != null) ball.PlaceAt(goalKickSpot);
             repoTarget = distributionTarget != null ? distributionTarget() : null;
             Vector3 d = FieldDirection();
-            Vector3 standPos = new Vector3(ballSpot.x, 0f, ballSpot.z) - d * 1.15f;
+            Vector3 standPos = new Vector3(ballSpot.x, 0f, ballSpot.z) - d * 1.45f;
             standPos.x = Mathf.Clamp(standPos.x, -Arena.HalfLength - 1.5f, Arena.HalfLength + 1.5f);
             transform.position = standPos;
             transform.rotation = Quaternion.LookRotation(d);
@@ -1265,10 +1270,15 @@ namespace Craquez
             stateTime = 0f;
             repo = Reposicao.TiroDeMeta;
             repoStart = Time.time;
-            // Se for o goleiro do usuário, aguarda comando do jogador (ou cobra antes do limite de tempo); IA cobra em ~1.1s
-            repoAt = userTeamKeeper ? 6.2f : 1.05f;
+            // Se for o goleiro do usuário, aguarda comando do jogador (ou cobra antes do limite de tempo); IA cobra em ~1.15s
+            repoAt = userTeamKeeper ? 6.2f : 1.15f;
             repoReleased = false;
             if (anim != null) { anim.SetBool(MirrorHash, false); anim.CrossFadeInFixedTime("Locomocao", 0.1f); }
+        }
+
+        string GoalKickAnimState()
+        {
+            return (anim != null && anim.HasState(0, Animator.StringToHash("GK_TiroDeMeta"))) ? "GK_TiroDeMeta" : "GK_Chutao";
         }
 
         /// <summary>Aciona imediatamente a reposição do goleiro do usuário (mãos ou tiro de meta) para o alvo escolhido.</summary>
@@ -1283,8 +1293,8 @@ namespace Craquez
             {
                 if (repoReleased) return false;
                 repoStart = Time.time;
-                repoAt = 0.36f;
-                if (anim != null) anim.CrossFadeInFixedTime(longKick ? "GK_Chutao" : "GK_Chutao", 0.08f);
+                repoAt = 0.40f;
+                if (anim != null) anim.CrossFadeInFixedTime(GoalKickAnimState(), 0.08f);
                 return true;
             }
             if (repo == Reposicao.Nenhuma && ball != null && ball.IsHeld)
@@ -1366,13 +1376,30 @@ namespace Craquez
             float t = Time.time - repoStart;
             if (repo == Reposicao.TiroDeMeta)
             {
-                if (userTeamKeeper && !repoReleased && t < repoAt - 0.5f && userAimDir.sqrMagnitude > 0.04f)
+                forbidHands = true;
+                // Garante que a bola permaneça cravada no gramado na pequena área até o pé bater nela (nunca nas mãos!)
+                if (!repoReleased && (ball.IsHeld || Vector3.Distance(ball.transform.position, goalKickSpot) > 0.08f))
+                    ball.PlaceAt(goalKickSpot);
+
+                if (userTeamKeeper && !repoReleased && t < repoAt - 0.55f && userAimDir.sqrMagnitude > 0.04f)
                 {
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(userAimDir), 320f * Time.deltaTime);
+                    Vector3 baseSpot = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z);
+                    Vector3 aimN = userAimDir.normalized;
+                    transform.position = Vector3.Lerp(transform.position, baseSpot - aimN * 1.45f, 8f * Time.deltaTime);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(aimN), 320f * Time.deltaTime);
                 }
-                if (!repoReleased && t >= repoAt - 0.36f && t < repoAt - 0.24f && anim != null)
+                // Passada de aproximação (run-up) até a bola no gramado e disparo de GK_TiroDeMeta (mãos livres!)
+                if (!repoReleased && t >= repoAt - 0.42f)
                 {
-                    anim.CrossFadeInFixedTime("GK_Chutao", 0.1f);
+                    Vector3 toBall = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z) - transform.position;
+                    toBall.y = 0f;
+                    if (toBall.magnitude > 0.52f)
+                    {
+                        Vector3 stepDir = toBall.normalized;
+                        transform.position += stepDir * Mathf.Min(2.4f * Time.deltaTime, toBall.magnitude - 0.52f);
+                    }
+                    if (t < repoAt - 0.28f && anim != null)
+                        anim.CrossFadeInFixedTime(GoalKickAnimState(), 0.08f);
                 }
                 if (!repoReleased && t >= repoAt)
                 {
@@ -1383,20 +1410,22 @@ namespace Craquez
                     ball.PlaceAt(goalKickSpot);
                     float dist = repoTarget.HasValue ? Vector3.Distance(goalKickSpot, repoTarget.Value) : 38f;
                     Vector3 v, sp;
-                    if (dist < 25f)
+                    if (dist < 26f)
                     {
-                        // Saída curta pelo chão (permitida inclusive dentro da própria grande área pela Regra 16 atual)
-                        float spd = Mathf.Clamp(9.0f + dist * 0.38f, 9.5f, 18.5f);
-                        v = d * spd + Vector3.up * 0.22f;
-                        sp = Vector3.Cross(Vector3.up, d) * (spd / Arena.BallRadius) * 0.88f;
+                        // Saída curta pelo chão com o pé (permitida inclusive dentro da própria grande área pela Regra 16 atual)
+                        float spd = Mathf.Clamp(10.0f + dist * 0.40f, 10.5f, 19.5f);
+                        v = d * spd + Vector3.up * 0.20f;
+                        sp = Vector3.Cross(Vector3.up, d) * (spd / Arena.BallRadius) * 0.90f;
                     }
                     else
                     {
-                        float up = Random.Range(9.5f, 12.5f);
+                        float up = Random.Range(9.8f, 12.6f);
                         float tFlight = 2f * up / 9.81f * 0.92f;
-                        v = d * RepoSpeed(Random.Range(20f, 25f), tFlight) + Vector3.up * up;
+                        v = d * RepoSpeed(Random.Range(21f, 26f), tFlight) + Vector3.up * up;
                         sp = Vector3.Cross(d, Vector3.up) * 22f;
                     }
+                    ownKickIgnoreUntil = Time.time + 1.8f;
+                    forbidHands = true; // Regra 16 IFAB: o goleiro não pode tocar na bola novamente (muito menos com as mãos) antes de outro atleta!
                     ball.Kick(v, sp);
                     if (AudioManager.Instance != null) AudioManager.Instance.PlayKick(goalKickSpot, 0.85f);
                     if (ProceduralAudio.Instance != null) ProceduralAudio.Instance.Kick(goalKickSpot, 0.85f);

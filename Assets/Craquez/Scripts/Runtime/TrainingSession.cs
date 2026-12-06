@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace Craquez
@@ -186,6 +186,11 @@ namespace Craquez
             if (resultLocked || ball.IsHeld) return;
 
             Vector3 b = ball.transform.position;
+            if (float.IsNaN(b.x) || float.IsNaN(b.y) || float.IsNaN(b.z) || b.y < -0.5f || b.y > 42f)
+            {
+                ResetDrill();
+                return;
+            }
             float L = Arena.HalfLength, R = Arena.BallRadius;
             bool gk = Role == PapelControle.Goleiro;
             if (b.x > L + R && Mathf.Abs(b.z) < Arena.GoalHalfWidth && b.y < Arena.GoalHeight)

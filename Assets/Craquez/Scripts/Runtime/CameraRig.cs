@@ -125,46 +125,45 @@ namespace Craquez
             {
                 case Modo.Estadio:
                     {
-                        // Câmera padrão EA FC / eFootball (Estádio / Dinâmica Ampla):
-                        // Tribuna central alta com visão ampla dos dois lados do campo (~84 m de extensão horizontal)
-                        // e leve ângulo de perspectiva rumo às grandes áreas sem cortar o meio-campo.
-                        float leadX = bp.x + ballLead.x * 0.85f + peek.x * 9f;
-                        float leadZ = bp.z + ballLead.z * 0.55f + peek.y * 5f;
-                        float boxFactor = Mathf.InverseLerp(22f, 47f, Mathf.Abs(bp.x));
-                        float camX = Mathf.Clamp(leadX * 0.44f, -21.5f, 21.5f);
-                        float lookX = Mathf.Clamp(leadX * 0.64f, -32.5f, 32.5f);
-                        float lookZ = Mathf.Clamp(leadZ * 0.30f, -8.5f, 9.5f) + 1.4f;
-                        pos = new Vector3(camX, Mathf.Lerp(23.6f, 21.6f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(17.8f, 15.6f, boxFactor));
-                        look = new Vector3(lookX, 0.55f, lookZ);
+                        // Câmera padrão EA FC / eFootball com zoom ampliado (Estádio Ampla):
+                        // Tribuna central com zoom nítido sobre uniformes/bola, mantendo visão ampla e acompanhamento fluido até as áreas.
+                        float leadX = bp.x + ballLead.x * 0.9f + peek.x * 9f;
+                        float leadZ = bp.z + ballLead.z * 0.65f + peek.y * 5f;
+                        float boxFactor = Mathf.InverseLerp(20f, 47f, Mathf.Abs(bp.x));
+                        float camX = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.12f) * 0.62f, -29.5f, 29.5f);
+                        float lookX = Mathf.Clamp(leadX * 0.80f, -40.5f, 40.5f);
+                        float lookZ = Mathf.Clamp(leadZ * 0.42f, -12.5f, 13.5f) + 1.0f;
+                        pos = new Vector3(camX, Mathf.Lerp(19.6f, 17.6f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(14.8f, 12.8f, boxFactor));
+                        look = new Vector3(lookX, 0.60f, lookZ);
                         float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
-                        // Garante abertura horizontal >= ~73° em 16:9 (mostrando os dois lados do campo com clareza)
-                        float baseV = 2f * Mathf.Atan(0.735f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
-                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.2f, boxFactor), 41f, 54f);
+                        // Zoom mais próximo que destaca detalhes de malhas e uniformes mantendo amplo domínio tático
+                        float baseV = 2f * Mathf.Atan(0.535f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.6f, boxFactor), 29.5f, 38f);
                         break;
                     }
                 case Modo.TV when matchMode:
                     {
-                        // transmissão: lateral alta com antecipação suave da bola e aproximação na grande área
+                        // transmissão TV com zoom ampliado: acompanha o lance de perto com foco cinematográfico
                         float leadX = bp.x + ballLead.x + peek.x * 7f;
-                        float leadZ = bp.z + ballLead.z * 0.7f + peek.y * 4.5f;
-                        float x = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.14f), -41f, 41f);
-                        look = new Vector3(Mathf.Clamp(leadX, -47f, 47f), 0.55f, Mathf.Clamp(leadZ, -25f, 25f) * 0.75f);
-                        float boxZoom = Mathf.InverseLerp(30f, 48f, Mathf.Abs(bp.x));
-                        Vector3 far = new Vector3(x, 21f, -Arena.HalfWidth - 24f);
-                        pos = look + (far - look) * Mathf.Lerp(0.75f, 0.66f, boxZoom);
-                        fov = Mathf.Lerp(36f, 33.5f, boxZoom);
+                        float leadZ = bp.z + ballLead.z * 0.75f + peek.y * 4.5f;
+                        float x = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.14f), -43f, 43f);
+                        look = new Vector3(Mathf.Clamp(leadX, -48.5f, 48.5f), 0.65f, Mathf.Clamp(leadZ, -26f, 26f) * 0.78f);
+                        float boxZoom = Mathf.InverseLerp(26f, 48f, Mathf.Abs(bp.x));
+                        Vector3 far = new Vector3(x, 18.8f, -Arena.HalfWidth - 19.5f);
+                        pos = look + (far - look) * Mathf.Lerp(0.68f, 0.57f, boxZoom);
+                        fov = Mathf.Lerp(27.5f, 24.5f, boxZoom);
                         break;
                     }
                 case Modo.LateralProxima:
                     {
-                        // câmera próxima na beira da lateral frontal: enquadra os dois lados do campo de frente simultaneamente
-                        float cx = Mathf.Clamp((bp.x + ballLead.x) * 0.12f + peek.x * 6f, -5.5f, 5.5f);
-                        float cz = Mathf.Clamp(bp.z * 0.16f + peek.y * 3f, -3.5f, 4.5f) + 2.2f;
-                        pos = new Vector3(cx, 12.8f, -Arena.HalfWidth - 9.2f);
+                        // câmera lateral próxima com zoom reforçado: jogadores grandes e nítidos vendo os dois lados de frente
+                        float cx = Mathf.Clamp((bp.x + ballLead.x) * 0.36f + peek.x * 6f, -16.5f, 16.5f);
+                        float cz = Mathf.Clamp(bp.z * 0.28f + peek.y * 3f, -6.5f, 7.5f) + 1.6f;
+                        pos = new Vector3(cx, 11.2f, -Arena.HalfWidth - 8.2f);
                         ClampInsideFence(ref pos);
-                        look = new Vector3(cx * 0.75f, 0.55f, cz);
+                        look = new Vector3(cx * 1.12f, 0.62f, cz);
                         float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
-                        fov = Mathf.Clamp(2f * Mathf.Atan(1.16f / aspect) * Mathf.Rad2Deg, 58f, 74f);
+                        fov = Mathf.Clamp(2f * Mathf.Atan(0.84f / aspect) * Mathf.Rad2Deg, 44f, 54f);
                         break;
                     }
                 case Modo.VisaoJogador:
@@ -202,17 +201,17 @@ namespace Craquez
                     {
                         float focusX = Mathf.Lerp(pp.x, bp.x + ballLead.x * 0.7f, 0.55f) + peek.x * 6f;
                         float x = Mathf.Clamp(focusX, -38f, 46f);
-                        pos = new Vector3(x - 4f, 17f, -Arena.HalfWidth - 16f);
-                        look = new Vector3(focusX + 3f, 0.5f, (Mathf.Lerp(pp.z, bp.z, 0.5f) + peek.y * 4f) * 0.8f);
-                        fov = 34f;
+                        pos = new Vector3(x - 3.5f, 15.2f, -Arena.HalfWidth - 13.8f);
+                        look = new Vector3(focusX + 2.5f, 0.58f, (Mathf.Lerp(pp.z, bp.z, 0.5f) + peek.y * 4f) * 0.8f);
+                        fov = 26.5f;
                         break;
                     }
                 case Modo.Aerea:
                     {
                         Vector3 c = Vector3.Lerp(pp, bp + ballLead * 0.6f, 0.5f);
-                        pos = new Vector3(c.x - 14f * ad + peek.x * 5f, 32f, c.z * 0.6f + peek.y * 5f);
-                        look = new Vector3(c.x + 4f * ad + peek.x * 5f, 0f, c.z * 0.8f + peek.y * 5f);
-                        fov = 48f;
+                        pos = new Vector3(c.x - 11.5f * ad + peek.x * 5f, 24.5f, c.z * 0.68f + peek.y * 5f);
+                        look = new Vector3(c.x + 3.5f * ad + peek.x * 5f, 0.2f, c.z * 0.82f + peek.y * 5f);
+                        fov = 39f;
                         break;
                     }
                 case Modo.AtrasDoGol:

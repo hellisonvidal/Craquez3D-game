@@ -13,7 +13,7 @@ namespace Craquez.EditorTools
     public class CraquezImportSettings : AssetPostprocessor
     {
         const string Root = "Assets/Craquez/";
-        public const int Version = 23;
+        public const int Version = 24;
 
         static readonly string[] LoopClips =
         {
@@ -166,13 +166,14 @@ namespace Craquez.EditorTools
             bool visual = assetPath.Contains("/Visuais/");          // pele/cabelo por jogador (1024)
             bool kit = assetPath.Contains("/Uniformes/") || visual;
             bool isCharTex = f.StartsWith("Jogador_") || f.StartsWith("Goleiro_") || kit;
+            bool isBallTex = f.StartsWith("Bola_");
             ti.maxTextureSize = visual ? 1024 : (kit ? 2048 : ((f == "Estadio_Albedo" || isCharTex) ? 4096 : 2048));
             ti.wrapMode = TextureWrapMode.Clamp;
 
-            if (isCharTex)
+            if (isCharTex || isBallTex)
             {
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
-                ti.anisoLevel = 8;
+                ti.anisoLevel = 9;
                 ti.mipmapEnabled = true;
             }
             if (f.EndsWith("_Normal"))
@@ -187,8 +188,9 @@ namespace Craquez.EditorTools
             if (f.StartsWith("Grama") || f == "Poca_Normal" || f == "Rede" || f == "Nuvens")
             {
                 ti.wrapMode = TextureWrapMode.Repeat;
-                ti.anisoLevel = 8;
+                ti.anisoLevel = f.StartsWith("Grama") ? 16 : 9;
                 ti.mipmapEnabled = true;
+                if (f.StartsWith("Grama")) ti.textureCompression = TextureImporterCompression.CompressedHQ;
             }
             if (f == "Poca_Mascara" || f == "Chuva_Gota" || f == "Respingo" || f == "Rede" || f == "Nuvens" || f == "UI_Circulo" || f == "Anel")
             {
@@ -198,7 +200,7 @@ namespace Craquez.EditorTools
             if (f == "Poca_Mascara")
             {
                 ti.wrapMode = TextureWrapMode.Clamp;
-                ti.anisoLevel = 8;
+                ti.anisoLevel = 9;
                 ti.mipmapEnabled = true;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             }

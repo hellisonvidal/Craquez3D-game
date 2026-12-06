@@ -28,6 +28,7 @@ namespace Craquez
             GUI.depth = 1;
 
             if (GameSettings.NomesJogadores) DrawNameTags(s);
+            DrawOffscreenBallIndicator(s, W, H);
             DrawScoreboard(s);
             DrawControlledCard(s);
             if (GameSettings.MiniMapa) DrawMiniMap(s, W, H);
@@ -161,6 +162,34 @@ namespace Craquez
             }
         }
 
+        void DrawOffscreenBallIndicator(float s, float W, float H)
+        {
+            if (mainCamera == null || ball == null || Phase == Fase.Fim) return;
+            Vector3 bp = BallPos + Vector3.up * 0.25f;
+            Vector3 vp = mainCamera.WorldToViewportPoint(bp);
+            bool onScreen = vp.z > 0.2f && vp.x >= 0.03f && vp.x <= 0.97f && vp.y >= 0.04f && vp.y <= 0.96f;
+            if (onScreen) return;
+
+            Vector2 dir = new Vector2(vp.x - 0.5f, vp.y - 0.5f);
+            if (vp.z < 0f) dir = -dir;
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector2.up;
+            dir.Normalize();
+
+            float marginX = 76f * s, marginY = 74f * s;
+            float rx = W * 0.5f - marginX, ry = H * 0.5f - marginY;
+            float tx = Mathf.Abs(dir.x) > 1e-3f ? rx / Mathf.Abs(dir.x) : 99999f;
+            float ty = Mathf.Abs(dir.y) > 1e-3f ? ry / Mathf.Abs(dir.y) : 99999f;
+            float t = Mathf.Min(tx, ty);
+            Vector2 g = new Vector2(W * 0.5f + dir.x * t, H * 0.5f - dir.y * t);
+
+            float rad = 28f * s;
+            UiKit.Disc(g, rad, UiKit.A(UiKit.Navy, 0.88f));
+            UiKit.RingAt(g, rad, UiKit.Yellow);
+            string arrow = Mathf.Abs(dir.x) > Mathf.Abs(dir.y) ? (dir.x > 0f ? "►" : "◄") : (dir.y > 0f ? "▲" : "▼");
+            UiKit.Text(new Rect(g.x - rad, g.y - rad, rad * 2f, rad * 1.15f), arrow, new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+            UiKit.Text(new Rect(g.x - rad * 1.2f, g.y - 2 * s, rad * 2.4f, rad), "BOLA", new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter, fontSize = ui.R(13), fontStyle = FontStyle.Bold }, Color.white, 0f);
+        }
+
         // ------------------------------------------------------------ cartão fixo do jogador controlado
 
         void DrawControlledCard(float s)
@@ -189,12 +218,12 @@ namespace Craquez
         void DrawMiniMap(float s, float W, float H)
         {
             if (Phase == Fase.DisputaPenaltis) return;
-            float mw = Mathf.Min(W * 0.3f, 460 * s);
+            float mw = Mathf.Min(W * 0.25f, 400 * s);
             float mh = mw * (Arena.Width / Arena.Length);
             Rect r = new Rect((W - mw) * 0.5f, H - mh - 18 * s, mw, mh);
-            UiKit.RoundRect(new Rect(r.x - 8 * s, r.y - 8 * s, r.width + 16 * s, r.height + 16 * s), UiKit.A(UiKit.Navy, 0.22f), 12 * s);
-            UiKit.Fill(r, new Color(0.12f, 0.42f, 0.18f, 0.22f));
-            Color line = new Color(1f, 1f, 1f, 0.35f);
+            UiKit.RoundRect(new Rect(r.x - 8 * s, r.y - 8 * s, r.width + 16 * s, r.height + 16 * s), UiKit.A(UiKit.Navy, 0.30f), 12 * s);
+            UiKit.Fill(r, new Color(0.12f, 0.42f, 0.18f, 0.28f));
+            Color line = new Color(1f, 1f, 1f, 0.42f);
             float lw = Mathf.Max(1f, 1.5f * s);
             // linhas: contorno, meio de campo, círculo e áreas
             UiKit.Fill(new Rect(r.x, r.y, r.width, lw), line); UiKit.Fill(new Rect(r.x, r.yMax - lw, r.width, lw), line);
@@ -224,15 +253,15 @@ namespace Craquez
             foreach (var rf in referees)
                 if (rf != null) UiKit.Disc(MapPoint(r, rf.transform.position), dot * 0.35f, new Color(0.85f, 0.95f, 0.2f));
             Vector2 bp = MapPoint(r, BallPos);
-            UiKit.Disc(bp, dot * 0.55f, Color.black);
-            UiKit.Disc(bp, dot * 0.4f, Color.white);
+            UiKit.Disc(bp, dot * 0.65f, Color.black);
+            UiKit.Disc(bp, dot * 0.48f, Color.white);
 
             // sentido do ataque do seu time
             var ut = UserTeam;
             if (ut != null)
             {
                 string arrow = ut.attackDir > 0f ? "ATAQUE  ►" : "◄  ATAQUE";
-                UiKit.Text(new Rect(r.x, r.y - 30 * s, r.width, 24 * s), arrow, new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter }, UiKit.A(ut.cor, 1f), 1f);
+                UiKit.Text(new Rect(r.x, r.y - 28 * s, r.width, 22 * s), arrow, new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter }, UiKit.A(ut.cor, 1f), 1f);
             }
         }
 
@@ -283,10 +312,11 @@ namespace Craquez
                 return;
             }
             if (Phase != Fase.BolaParada || Restart == null || !Restart.waitingHuman || Restart.taker != Human) return;
-            string gPass = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("passe") : (Application.isMobilePlatform ? "PASSE" : "Z");
-            string gThru = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("profundidade") : (Application.isMobilePlatform ? "ENFIADA" : "Q");
-            string gCross = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("cruzamento") : (Application.isMobilePlatform ? "CRUZAR" : "E");
-            string gShoot = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("chute") : (Application.isMobilePlatform ? "CHUTE" : "Espaço");
+            bool touchUi = touch != null && touch.Showing;
+            string gPass = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("passe") : (touchUi ? "PASSE" : "Z");
+            string gThru = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("profundidade") : (touchUi ? "ENFIADA" : "Q");
+            string gCross = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("cruzamento") : (touchUi ? "▲ CRUZAR" : "E");
+            string gShoot = InputBridge.ControleConectado != TipoControle.Nenhum ? InputBridge.Glyph("chute") : (touchUi ? "CHUTE" : "Espaço");
             string tipo;
             switch (Restart.tipo)
             {
@@ -296,14 +326,14 @@ namespace Craquez
                         ? "TIRO LIVRE INDIRETO: " + gPass + " passe   " + gCross + " passe alto (exige 2º toque p/ gol)"
                         : "FALTA DIRETA: " + gShoot + " chute   " + gCross + " cruzamento   " + gPass + " passe";
                     break;
-                case TipoReinicio.Lateral: tipo = "LATERAL: direção + " + gPass + " para cobrar"; break;
+                case TipoReinicio.Lateral: tipo = "ARREMESSO LATERAL: direção + " + gPass + " curto   " + gCross + " longo"; break;
                 case TipoReinicio.Escanteio: tipo = "ESCANTEIO: " + gCross + " cruzamento   " + gPass + " passe curto"; break;
                 case TipoReinicio.Saida: tipo = "SAÍDA DE BOLA: " + gPass + " passe"; break;
                 case TipoReinicio.BolaAoChao: tipo = "BOLA AO CHÃO: " + gPass + " passe   " + gThru + " profundidade"; break;
                 default: tipo = gPass + " passe   " + gCross + " lançamento"; break;
             }
             Rect r = new Rect((W - 940 * s) * 0.5f, H * 0.36f, 940 * s, 56 * s);
-            UiKit.RoundRect(r, UiKit.A(UiKit.Navy, 0.75f), 28 * s);
+            UiKit.RoundRect(r, UiKit.A(UiKit.Navy, 0.78f), 28 * s);
             UiKit.Text(r, tipo, ui.Pill, UiKit.Yellow, 0f);
         }
 
