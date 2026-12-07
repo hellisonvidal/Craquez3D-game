@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Craquez
 {
-    public enum Superficie { Grama = 0, Encharcado = 1, Poca = 2 }
+    public enum Superficie { Grama = 0, Molhada = 1, Encharcado = 2, Poca = 3 }
 
     /// <summary>
     /// Terreno molhado: poças d'água (freiam e podem parar a bola) com marcas dos pingos de chuva caindo,

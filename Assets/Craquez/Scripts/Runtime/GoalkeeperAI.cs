@@ -274,10 +274,15 @@ namespace Craquez
             float reaction = Random.Range(0.14f, 0.22f);
             if (ws != null && ws.P != null) reaction += ws.P.gkReaction * 0.75f;
             float absDx = Mathf.Abs(Vector3.Dot(hit - transform.position, transform.right));
-            float waitBeforeDive = (t > 0.68f && absDx >= 0.80f)
-                ? Mathf.Max(reaction, t - 0.56f)
-                : reaction;
-            reactAt = Time.time + Mathf.Min(waitBeforeDive, Mathf.Max(0.06f, t - 0.14f));
+
+            // FIXED: Don't start dive early for long shots - use reaction time only.
+            // The previous logic (t - 0.56f) caused keeper to dive ~0.9s before ball arrival on long shots.
+            // Keeper should react based on reflexes, then time the dive extension to match ball arrival in React().
+            float waitBeforeDive = reaction;
+
+            // Clamp so dive starts at most 0.10s before predicted impact (was 0.14s)
+            // This ensures the dive animation's extension window aligns with actual ball arrival.
+            reactAt = Time.time + Mathf.Min(waitBeforeDive, Mathf.Max(0.06f, t - 0.10f));
             resolved = false;
         }
 
@@ -310,16 +315,18 @@ namespace Craquez
             float side = Mathf.Sign(deltaX == 0f ? 1f : deltaX);
 
             // --- Seleção Automática de Animação Mixamo por Quadrante:
-            // 1. Perto do corpo (|DeltaX| < 0.42m): GK_Catch (peito/mãos) ou GK_FootSave (rasteira)
-            if (absDeltaX < 0.42f)
+            // 1. Perto do corpo (|DeltaX| < 0.60m): GK_Catch (peito/mãos) ou GK_FootSave (rasteira)
+            if (absDeltaX < 0.60f)
             {
-                if (heightY < 0.42f)
+                if (heightY < 0.35f)
                 {
+                    // GK_FootSave only for very low balls very close to body (< 0.35m height, < 0.60m lateral)
                     ActiveQuadrant = QuadranteDefesa.GK_FootSave;
                     StartQuadrantSave(ActiveQuadrant, side, Mathf.Clamp(absDeltaX, 0.1f, 0.45f), Mathf.Clamp(timeToImpact, 0.20f, 0.45f), 0f);
                 }
                 else if (heightY <= 1.65f)
                 {
+                    // GK_Catch for low-to-mid height balls near body (0.35m - 1.65m)
                     ActiveQuadrant = QuadranteDefesa.GK_Catch;
                     BeginDefend();
                     diving = false;
@@ -328,13 +335,14 @@ namespace Craquez
                 }
                 else
                 {
+                    // High balls near body: vertical jump with lateral adjustment
                     ActiveQuadrant = QuadranteDefesa.Dive_High;
                     StartJump(deltaX * 0.65f, Mathf.Clamp(timeToImpact, 0.24f, 0.55f), Mathf.Clamp(heightY - 1.65f, 0.25f, 0.75f));
                 }
                 return;
             }
 
-            // 2. Distância média/longa (0.6m <= |DeltaX| <= 2.8m+): Dive_Low, Dive_Mid ou Dive_High
+            // 2. Distância média/longa (0.60m <= |DeltaX| <= 2.8m+): Dive_Low, Dive_Mid ou Dive_High
             if (heightY < 0.6f)
                 ActiveQuadrant = QuadranteDefesa.Dive_Low;
             else if (heightY <= 1.4f)
@@ -411,8 +419,9 @@ namespace Craquez
                 }
                 else
                 {
-                    // Ajusta a velocidade da animação para que a janela de extensão máxima (0.35..0.45) coincida com TimeToImpact
-                    float animSpeed = Mathf.Clamp(0.42f / Mathf.Max(0.16f, duration), 0.85f, 2.1f);
+                    // Ajusta a velocidade da animação para que a janela de extensão máxima (center 0.40) coincida com TimeToImpact
+                    // Extension window is 0.35-0.45, center at 0.40 normalized time
+                    float animSpeed = Mathf.Clamp(0.40f / Mathf.Max(0.16f, duration), 0.85f, 2.1f);
                     anim.SetFloat(DiveSpeedHash, animSpeed);
                     anim.CrossFadeInFixedTime("GK_Mergulho", 0.05f, 0, 0.02f);
                 }
@@ -1052,7 +1061,7 @@ namespace Craquez
 
             bool hand = dGloveMin < (handReach + rb + 0.06f);
             bool body = Mathf.Min(dc, dh) < (0.34f + rb) ||
-                        Mathf.Min(dFootL, dFootR) < (0.26f + rb);
+                        Mathf.Min(dFootL, dFootR) < (0.22f + rb);
 
             // 3. Verificação contínua no cruzamento do plano frontal do goleiro (previne tunneling em chutes de 30+ m/s a 30 FPS)
             if (!hand && !body && lHand != null && rHand != null)
@@ -1234,6 +1243,7 @@ namespace Craquez
         }
 
         Vector3? repoTarget;
+        public Vector3? RepoTarget => repoTarget;
 
         /// <summary>Partida (bola recuperada): pega a bola com as mãos e repõe.</summary>
         public void TakeBallInHands()
@@ -1327,7 +1337,7 @@ namespace Craquez
             if (anim != null) anim.CrossFadeInFixedTime(punt ? "GK_Chutao" : "GK_Lancar", 0.12f);
         }
 
-        Vector3 FieldDirection()
+        public Vector3 FieldDirection()
         {
             if (repoTarget.HasValue)
             {
@@ -1339,7 +1349,7 @@ namespace Craquez
         }
 
         /// <summary>Velocidade horizontal para a reposição chegar ao companheiro (ou um padrão).</summary>
-        float RepoSpeed(float def, float flightTime)
+        public float RepoSpeed(float def, float flightTime)
         {
             if (!repoTarget.HasValue) return def;
             Vector3 d = repoTarget.Value - transform.position; d.y = 0f;

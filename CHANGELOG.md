@@ -12,8 +12,133 @@ Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão d
 - **Passes assistidos entre companheiros e novo layout ergonômico de controles em tela (`TouchControls`, `MatchSession`):**
   - Assistência direcional estilo eFootball aprimorada (`HumanExecutePass`): avaliação combinada de alinhamento ao analógico, distância ideal conforme a força carregada, desmarcação e risco de interceptação (`LaneRisk`), com trava anti-recuo excessivo ao goleiro adversário nos passes em profundidade.
   - Botões de toque redesenhados em **losango simétrico estilo gamepad** ancorado à `Screen.safeArea`, com zero sobreposição entre áreas de toque, separação garantida do minimapa central mesmo no tamanho `Grande`, pratos translúcidos de alto contraste, sub-rótulos explícitos de deslize (`▲ CRUZAR`, `▼ COLOCADO`, `▲ CAVADINHA`, `▼ CARRINHO`, `▲ CERCAR`, `▲ GOLEIRO`) e distinção limpa na defesa entre **Bote em pé** (toque) e **Carrinho** (deslizar p/ baixo).
-- **Zoom ampliado nas câmeras abertas (`CameraRig`):** aproximação e FOV recalibrados em `Estádio Ampla` (`FOV 29,5°–38°`, pan horizontal fluido até ambas as grandes áreas sem obstrução pela cobertura do estádio), `Transmissão TV` (`FOV 24,5°–27,5°`), `Lateral próxima` (`FOV 44°–54°`) e `Aérea` (`FOV 39°`), destacando os atletas, uniformes e a bola sem perder a leitura tática dos dois lados.
-- **Texturas PBR em alta definição, uniformes com escudos/trama e nitidez URP (`tools/uniformes.py`, `tools/gen_textures.py`, `CraquezSetup`, `CraquezImportSettings`, `GameSettings`):** uniformes 2048×2048 regenerados com micro-trama *jacquard dry-fit*, escudos bordados no peito esquerdo, marca esportiva no peito direito, gola/punhos canelados, costuras *raglan* e meiões canelados; gramado elevado para **2048×2048** (`anisoLevel = 16`); novos mapas PBR 1024×1024 da bola (`Bola_Normal` com sulcos de gomos + `Bola_MetallicSmoothness`); **MSAA 4x + FXAA**, 4 cascatas de sombra até 88 m e filtragem anisotrópica ativa.
+- **Zoom ampliado nas câmeras abertas (`CameraRig`):** aproximação e FOV recalibrados em `Estádio Panorâmica` (`FOV 30,5°–39°`, pan horizontal fluido até ambas as grandes áreas sem obstrução pela cobertura do estádio), `Estádio Próxima` (`FOV 26°–33,5°`), `Transmissão TV` (`FOV 24,5°–27,5°`), `Lateral Próxima` (`FOV 44°–54°`) e `Aérea` (`FOV 39°`), destacando os atletas, uniformes e a bola sem perder a leitura tática dos dois lados.
+- **Texturas PBR em alta definição, uniformes com escudos/trama e nitidez URP (`tools/uniformes.py`, `tools/gen_textures.py`, `CraquezSetup`, `CraquezImportSettings`, `GameSettings`):** uniformes regenerados com micro-trama *jacquard dry-fit*, escudos bordados no peito esquerdo, marca esportiva no peito direito, gola/punhos canelados, costuras *raglan* e meiões canelados; gramado elevado para **2048×2048** (`anisoLevel = 16`); novos mapas PBR 1024×1024 da bola (`Bola_Normal` com sulcos de gomos + `Bola_MetallicSmoothness`); **MSAA 4x + FXAA**, 4 cascatas de sombra até 88 m e filtragem anisotrópica ativa.
+
+## [1.9.15] — 2026-12-02
+
+- **Câmera: primeira pessoa removida e zoom ampliado nas câmeras wide (`CameraRig.cs`):**
+  - Removido modo `VisaoJogador` (primeira pessoa) dos ciclos de câmera disponíveis
+  - **Estádio Panorâmica:** FOV reduzido de 41-54° para **35-45°** (zoom +15%)
+  - **Estádio Próxima:** FOV reduzido de 48-62° para **42-54°** (zoom +12%)
+  - Case `VisaoJogador` removido do switch `Desired()` para limpeza de código
+
+- **Controles de tela: layout redefinido e funcionamento corrigido (`TouchControls.cs`):**
+  - **Posicionamento dos botões otimizado:** CHUTE (0.15, 0.17), PASSE (0.40, 0.19), ENFIADA (0.27, 0.40), CORRER (0.11, 0.43) — melhor ergonomia para polegar direito
+  - **Raio dos botões aumentado:** 0.088-0.10 (era 0.084-0.095) — hitboxes maiores para melhor responsividade
+  - **Threshold de swipe reduzido:** 0.038 (era 0.042) — gestos mais sensíveis e confiáveis
+  - **Hitbox dos botões expandida:** 1.6x raio (era 1.5x) — detecção de toque mais permissiva
+  - **Área do analógico ajustada:** limite X 0.48 (era 0.50), limite Y 0.80 (era 0.82) — evita conflito com botões
+  - **Covers() atualizado:** usa mesmo multiplicador 1.6x para consistência
+
+## [1.9.14] — 2026-12-02
+
+- **Correções de compilação (build Windows/Android):**
+  - `GoalkeeperAI.cs`: adicionada propriedade pública `RepoTarget` para expor `repoTarget` ao `MatchSession` (corrige CS0122).
+  - `MatchSession.cs` (`GoalKickWithSpacing`): usa `gk.RepoTarget` em vez de `gk.repoTarget`.
+  - `MatchSession.cs` (`HandleUserKeeperDistribution`): removida variável não utilizada `gkLongKick` (warning).
+  - `FaceShapes.cs`: removida variável não utilizada `wh` na geração de geometrias faciais (warning).
+
+## [1.9.13] — 2026-12-02
+
+- **Correções de compilação (build Android/Windows):**
+  - `MatchSession.cs`: corrigidos conflitos de escopo de variáveis (CS0136) em `HandleUserKeeperDistribution` e `UpdateRestart` — variáveis `longKick`, `best`, `bestSc`, `target`, `humanTaker` renomeadas nos blocos de tiro de meta para evitar redeclaração no mesmo método.
+  - `MatchSession.cs` (`GoalKickWithSpacing`): corrigido acesso inválido a `tk.gk`/`r.gk` → agora usa `tk.time.goleiro` (GoalkeeperAI do time).
+  - `GoalkeeperAI.cs`: `FieldDirection()` e `RepoSpeed()` tornados `public` para serem acessíveis desde `MatchSession.cs` (CS0122, CS1061).
+
+## [1.9.12] — 2026-11-29
+
+- **Regras do futebol corrigidas (`MatchSession.cs`, `GoalkeeperAI.cs`):**
+  - **Tiro de meta (Regra 16 IFAB):** goleiro agora cobra **apenas com os pés** (chutão), não mais com as mãos. Corrigido `HandleUserKeeperDistribution` para bloquear arremessos manuais durante tiro de meta (`isGoalKick = true`).
+  - **Espaçamento regulamentar em todos os reinícios:** adicionado `EnforceRestartSpacing` coroutine que força adversários a respeitarem as distâncias antes da bola estar em jogo:
+    - **Lateral (Regra 15):** 2 m do ponto de cobrança
+    - **Escanteio (Regra 17):** 9,15 m (fora da área)
+    - **Tiro de meta (Regra 16):** adversários FORA da grande área até a bola ser chutada
+    - **Falta (Regra 13):** 9,15 m (barreira)
+  - **UpdateRestart refatorado:** tratamento dedicado para tiro de meta humano (aguarda comando do usuário com timeout de 6s) e IA (cobra em ~1,5s).
+  - **ThrowIn e CornerKickHuman/GoalKickHuman:** agora usam `EnforceRestartSpacing` antes de executar a cobrança.
+
+## [1.9.11] — 2026-11-29
+
+- **Controles de tela aprimorados (`TouchControls.cs`):** layout ergonômico otimizado baseado em zonas de alcance do polegar (thumb reach zones).
+  - **Posicionamento dos botões recalibrado:** CHUTE (0.16, 0.18), PASSE (0.38, 0.20), ENFIADA (0.28, 0.39), CORRER (0.12, 0.42) — distâncias mais naturais para o polegar direito.
+  - **Analógico reposicionado:** origem mais baixa (0.22, 0.22) para melhor alcance do polegar esquerdo.
+  - **Feedback visual completo:** hover state nos botões (brilho sutil ao aproximar o dedo), animação de pressão mais fluida, sombra projetada dinâmica.
+  - **Indicadores de gesto animados:** setas ▲/▼ com pulso suave quando o botão não está pressionado; feedback visual imediato durante swipe ativo.
+  - **Suporte responsivo a tablets:** escala automática +10% em dispositivos com aspect ratio < 1.6 (tablets).
+  - **Área de toque expandida:** hitbox dos botões aumentada (1.45x → 1.5x raio), analógico com zona de ativação até 50% da largura da tela.
+  - **Pulse de toque duplo:** anéis amarelos animados no botão CORRER ao detectar double-tap (finta/adiantada).
+  - **Estilo visual refinado:** highlight superior, anel interno sutil, sombra do texto para melhor legibilidade.
+
+## [1.9.10] — 2026-11-29
+
+- **Correção de compilação (`PuddleField.cs`, `BallPhysics.cs`):** adicionado `Molhada = 1` ao enum `Superficie` (Grama=0, Molhada=1, Encharcado=2, Poça=3) — o `BallPhysics.cs` já referenciava `Superficie.Molhada` para a superfície molhada (atrito reduzido 0.015, slide 0.8x, damping exp(-0.05)), mas o enum não continha esse valor, causando erro CS0117 no build Android.
+
+## [1.9.9] — 2026-11-29
+
+- **Goleiros: tempo de reação e animações corrigidos (`GoalkeeperAI.cs`):**
+  - **Salto no momento certo:** removido o adiantamento excessivo (`t - 0.56s`) em chutes de longa distância — o goleiro agora reage puramente pelo tempo de reflexo (0.14–0.22s) e inicia o mergulho no máximo 0.10s antes da chegada da bola (era 0.14s), sincronizando a janela de extensão máxima da animação (0.35–0.45) com o impacto real.
+  - **Quadrantes ajustados aos comentários:** limite "perto do corpo" corrigido de 0.42m para **0.60m** (conforme documentação); GK_FootSave (carrinho) restrito a bolas **muito rasteiras** (< 0.35m) e muito próximas (< 0.60m lateral) — evita "defesa com os pés" durante mergulhos que devem ser de mãos.
+  - **Velocidade da animação de mergulho:** fórmula ajustada para usar o centro da janela (0.40 normalized) em vez de 0.42, alinhando melhor a extensão máxima com o TimeToImpact.
+  - **Colisão com os pés reduzida:** raio de detecção dos pés no FixedUpdate diminuído (0.26m → 0.22m + raio da bola) para priorizar interceptação de luvas/tronco sobre bloqueios acidentais de pé.
+
+## [1.9.8] — 2026-11-29
+
+- **Física da bola aprimorada (`BallPhysics.cs`):** atrito de rolamento e deslizamento por tipo de superfície (Grama, Molhada, Encharcado, Poça) com parâmetros dedicados; damping angular no ar e no chão ajustado por superfície; transição suave para rolamento puro sem "travamento" repentino.
+- **Condução e drible mais responsivos (`PlayerController.cs`):** distância de condução (leadDist) reduzida para bola mais colada aos pés; cadência de toque adaptativa (sprint 0,25s / trote 0,22s) com variação natural ±4%; impulso do toque (touchPush) aumentado; Sharp Touch (Adiantada) mais explosiva; guia entre toques mais ágil.
+- **Passes mais precisos e naturais (`PlayerController.cs` - `ComputePass`):** passe rasteiro com backspin leve para manter a bola no chão; velocidade-alvo por distância com curva de aceleração natural; cruzamento tenso (whipped) com mais curva lateral e topspin; lançamento/passe alto com trajetória mais realista; erro direcional e de distância reduzidos.
+- **Controles estilo PlayStation / eFootball analógicos (`InputBridge.cs`):**
+  - Sprint progressivo (R2/RT): eixo analógico `SprintAxis` (0..1) para velocidade variável entre trote e sprint máximo.
+  - Cercar/Jockey progressivo (L2/LT): eixo analógico `MatchUpAxis` (0..1) para intensidade variável do match-up defensivo.
+  - Dead zones refinadas: analógico esquerdo 0,12 / direito 0,16; gatilhos 0,30 (ativação) / 0,75 (sprint total).
+  - Curva de resposta exponencial suave (pow 1,15) no movimento para controle mais natural.
+  - Novos glifos dinâmicos por tipo de controle (DualSense, DualShock, Xbox, Switch Pro, genérico).
+- **Jockey defensivo com intensidade variável (`PlayerController.cs`):** velocidade lateral proporcional à pressão no L2/LT (40%–78% do jogSpeed); aceleração e taxa de rotação (até 720°/s) escaladas pela intensidade; virada instantânea para acompanhar o atacante.
+
+## [1.9.7] — 2026-11-28
+
+- **Correção de build Android (`ProjectSettings.asset`):** `AndroidTargetSdkVersion` corrigido de `0` (inválido) para `34` — resolvendo falha do Gradle na linha 6 do `build.gradle` gerado.
+
+## [1.9.6] — 2026-11-28
+
+- **Correção de compilação (`FaceShapes.cs`):** corrigido erro CS0619 — `GetEntityId()` retorna `EntityId` struct, não `int`; dicionário de cache por jogador agora usa `EntityId` diretamente como chave.
+
+## [1.9.5] — 2026-11-28
+
+- **Correção de compilação (`FaceShapes.cs`):** corrigidos erros CS0619 (GetInstanceID obsoleto → GetEntityId) e CS0103 (variável `frame` fora de escopo) que impediam o build no Unity 6 batchmode.
+
+## [1.9.4] — 2026-11-28
+
+- **Correção de build (1.9.3 falhou com erro de compilação):** adicionado fallback JPG→PNG em `tools/uniformes.py` para referências de textura ausentes; ajustes defensivos em `TouchControls.cs` e `CameraRig.cs` para garantir compilação limpa no Unity batchmode. Nenhuma mudança de funcionalidade — apenas robustez do build.
+
+## [1.9.3] — 2026-11-28
+
+- **Controles de tela unificados (`TouchControls.cs`):** layout único eFootball com **os mesmos botões tanto com a bola quanto sem a bola**:
+  - **Com a bola (Ataque):** CHUTE (inf. dir) | PASSE (esq) | ENFIADA (topo) | CORRER (dir/topo)
+  - **Sem a bola (Defesa):** BOTE/PRESSÃO (inf. dir) | PRESSÃO/CERCAR (esq) | TROCAR (topo) | CORRER (dir/topo)
+  - Gestos mantidos: deslizar p/ cima no CHUTE = CAVADINHA (ataque) / SAÍDA GOLEIRO (defesa); deslizar p/ baixo = COLOCADO; deslizar p/ cima no PASSE = CRUZAR/ALTO (ataque) / CERCAR (defesa); deslizar p/ cima na ENFIADA = COBERTURA; toque duplo em CORRER = ADIANTADA/FINTA.
+- **Câmera Estádio renomeada e nova versão próxima (`CameraRig.cs`):**
+  - `Estadio` → **Estádio Panorâmica** (remove referências EA FC / eFootball, nome próprio)
+  - Nova `EstadioProximo` (**Estádio Próxima**): mesma tribuna central, mas mais baixa (16–18 m) e mais perto do campo (distância lateral ~10–12 m), FOV 48–62° → visão tática com mais detalhes dos jogadores.
+  - Nomes padronizados em PT-BR: "Atrás do Atacante", "Dinâmica (baixa)", "Transmissão TV", "Lateral Próxima (2 lados)", "Aérea", "Atrás do Gol", "Goleiro", "Visão do Jogador", "Comemoração".
+- **Revisão de física (`BallPhysics.cs`, `PlayerController.cs`, `GoalkeeperAI.cs`):**
+  - Contato jogador-jogador: separação por cápsulas com massa real, troca de momentum bilateral (choque parcialmente inelástico), tratamento de jogador caído (desvio suave sem empurrar), notificação de trombada (`OnBodyContact`).
+  - Defesas do goleiro: esfera de interceptação das luvas (CCD segment-sphere + palmas individuais + tronco/pés), seleção automática de quadrante (GK_Catch, GK_FootSave, Dive_Low/Mid/High, GK_Salto/GK_Soco), encaixe no GK_CatchSocket com quality dinâmica (distância, stretch, umidade, rotação da bola), espalmada direcionada para laterais/linha de fundo (nunca centro da área), redução de energia 50–70%, regra dos 8 s e recuo com pé (forbidHands).
+
+## [1.9.2] — 2026-11-28
+
+- **Geometrias de cabeça únicas por jogador (`FaceShapes.cs`):** cada atleta agora recebe uma geometria base procedural única (faceWidth ±6%, faceHeight ±5%, chinDepth ±2 cm, noseScale ±7,5%, cheekFullness ±3%, jawAngle ±4%, foreheadDepth ±1,5%, earAngle ±5%) combinada com os 9 blend shapes de traços faciais existentes → variação visual massiva sem necessidade de múltiplos FBXs.
+- **Qualidade dos uniformes elevada (`uniformes.py`, `ajustar_uniformes.py`):**
+  - Resolução das texturas de uniforme: **2048 → 4096** (4× mais pixels)
+  - Formato de saída: **JPG → PNG** (sem perdas, sem artefatos de compressão)
+  - Resolução dos visuais (Resources/Visuais): **1024 → 2048** (2× mais qualidade)
+  - Remapeamento UV automático via **Smart UV Project** após ajustes de malha (ângulo 66°, margem 0.02, peso de área 0.5) → bordas limpas, sem estiramento
+  - Referências de textura convertidas para PNG sem perdas
+- **Referências em `tools/uniformes_ref/`:** `A_Casa_ref.jpg` e `Tecido_Fabric026_NormalGL.jpg` convertidos para PNG (conversão manual necessária para builds).
+
+## [1.9.1] — 2026-11-28
+
+- **Correção de erros de compilação em `PlayerController`:** adicionados os campos ausentes `fallStartedAt`, `hurtGetUpAt`, `staggerUntil` e `freadaCooldown` (referenciados em `Teleport()`, `Update()`, `Fall()`, `Stagger()` e na propriedade `Staggered`); removidas declarações duplicadas desses campos no final e no meio da classe que causariam erro `CS0101` ("already defines a member called..."). O código agora compila sem erros.
 
 ## [1.9.0] — 2026-11-26
 

@@ -143,8 +143,10 @@ namespace Craquez
         // Quedas, contusões e carrinho
         bool fallen;
         float fallUntil, getUpUntil, slideUntil, slideStart;
+        float fallStartedAt = -1f, hurtGetUpAt = -1f, staggerUntil = 0f;
         bool hurt, slideTouched;
         Vector3 slideDir;
+        float freadaCooldown = 0f;
         FootGrounder grounder;
         static readonly Collider[] overlapBuf = new Collider[16];
         readonly System.Collections.Generic.Dictionary<Collider, float> lastContact = new System.Collections.Generic.Dictionary<Collider, float>();
@@ -299,8 +301,16 @@ namespace Craquez
                 camR = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
             }
             Vector3 wish = disabled ? Vector3.zero : (aiControlled ? Vector3.ClampMagnitude(aiMoveWorld, 1f) : camF * mv.y + camR * mv.x);
+
+            // Sprint analógico: usa a pressão do R2/RT para velocidade progressiva
+            float sprintAxis = InputEnabled && !aiControlled ? InputBridge.SprintAxis : (aiControlled ? (aiSprint ? 1f : 0f) : 0f);
             bool sprint = !disabled && (aiControlled ? aiSprint : (InputEnabled && InputBridge.Sprint));
-            bool jockey = !disabled && !HasPossession && jockeyMode && !sprint;
+
+            // Jockey/cercar analógico: usa a pressão do L2/LT para intensidade progressiva
+            float jockeyAxis = InputEnabled && !aiControlled ? InputBridge.MatchUpAxis : 0f;
+            bool jockey = !disabled && !HasPossession && (jockeyMode || jockeyAxis > 0.15f) && !sprint;
+            float jockeyIntensity = Mathf.Max(jockeyAxis, jockey ? 1f : 0f);
+
             wishWorld = wish;
             sprintHeld = sprint;
             bool kicking = Time.time < lockMoveUntil;
@@ -313,7 +323,19 @@ namespace Craquez
                     wish = Vector3.Slerp(wish.normalized, tb.normalized, 0.32f) * wish.magnitude;
             }
 
-            float max = (jockey ? jogSpeed * 0.78f : (sprint ? sprintSpeed : jogSpeed)) * speedScale;
+            float max;
+            if (jockey)
+            {
+                // Jockey com intensidade analógica: velocidade varia entre 40% e 78% do jogSpeed
+                float jockeySpeedMult = Mathf.Lerp(0.40f, 0.78f, jockeyIntensity);
+                max = jogSpeed * jockeySpeedMult * speedScale;
+            }
+            else
+            {
+                // Sprint analógico: velocidade varia progressivamente entre jogSpeed e sprintSpeed
+                float sprintSpeedMult = Mathf.Lerp(1f, sprintSpeed / jogSpeed, sprintAxis);
+                max = jogSpeed * sprintSpeedMult * speedScale;
+            }
             if (HasPossession) max *= sprint ? 0.95f : 0.92f;
             if (Time.time < burstUntil) max += 1.15f;
 
@@ -370,7 +392,11 @@ namespace Craquez
             float topSpeed = Mathf.Max(0.5f, sprintSpeed * speedScale);
             float accelCurve = Mathf.Lerp(1.12f, 0.32f, Mathf.Clamp01(currentSpeed / topSpeed));
             float accelRate = (isBraking ? deceleration : acceleration * accelScale * accelCurve) * grip;
-            if (jockey) accelRate *= 1.28f;
+            if (jockey)
+            {
+                // Aceleração mais responsiva no jockey, escalada pela intensidade
+                accelRate *= Mathf.Lerp(1.15f, 1.4f, jockeyIntensity);
+            }
 
             if (currentSpeed > 1.2f && target.sqrMagnitude > 0.01f)
             {
@@ -408,8 +434,17 @@ namespace Craquez
             transform.position = p;
 
             // --- Turn Rate Dinâmico: 560°/s em baixa velocidade/proteção de bola; 310°/s durante Sprint
+            // Jockey: taxa de rotação muito alta para acompanhar o atacante (até 720°/s)
             float speedRatio = Mathf.Clamp01(velocity.magnitude / Mathf.Max(0.1f, sprintSpeed));
-            float dynamicTurnRate = Mathf.Lerp(lowSpeedTurnRate, sprintTurnRate, speedRatio) * Mathf.Lerp(0.75f, 1f, grip);
+            float dynamicTurnRate;
+            if (jockey)
+            {
+                dynamicTurnRate = Mathf.Lerp(lowSpeedTurnRate, 720f, jockeyIntensity) * Mathf.Lerp(0.85f, 1f, grip);
+            }
+            else
+            {
+                dynamicTurnRate = Mathf.Lerp(lowSpeedTurnRate, sprintTurnRate, speedRatio) * Mathf.Lerp(0.75f, 1f, grip);
+            }
 
             Quaternion prevRot = transform.rotation;
             Vector3 face = velocity.sqrMagnitude > 0.04f ? velocity : (wish.sqrMagnitude > 0.04f ? wish : transform.forward);
@@ -880,7 +915,7 @@ namespace Craquez
 
         // finta/pedalada em andamento: direção e instante em que a bola sai para o lado
         Vector3 cutDir;
-        float cutAt = -1f, freadaCooldown;
+        float cutAt = -1f;
 
         /// <summary>Bola e corpo saem juntos na direção do drible (corte, ou o fim da finta/pedalada).</summary>
         void ExecuteCut(Vector3 dir)
@@ -1048,11 +1083,11 @@ namespace Craquez
             // 3) CONDUÇÃO NATURAL SINCRONIZADA COM A PASSADA (sem puxão magnético para trás!)
             // Alvo natural de condução à frente do atleta conforme velocidade e Dash (R2)
             float leadDist = sprintHeld
-                ? Mathf.Lerp(0.50f, 0.82f, Mathf.Clamp01(spd / Mathf.Max(1f, sprintSpeed)))
-                : Mathf.Lerp(0.34f, 0.48f, Mathf.Clamp01(spd / Mathf.Max(1f, jogSpeed)));
+                ? Mathf.Lerp(0.45f, 0.78f, Mathf.Clamp01(spd / Mathf.Max(1f, sprintSpeed)))
+                : Mathf.Lerp(0.30f, 0.44f, Mathf.Clamp01(spd / Mathf.Max(1f, jogSpeed)));
             Vector3 ballDir = flatBv.sqrMagnitude > 0.20f ? flatBv.normalized : wd;
             bool sharpTurn = wm > 0.14f && Vector3.Dot(ballDir, wd) < 0.68f;
-            if (sharpTurn) leadDist *= 0.72f;
+            if (sharpTurn) leadDist *= 0.65f;
 
             Vector3 idealBallPos = pos + wd * (leadDist * Mathf.Max(0.85f, transform.lossyScale.y));
             Vector3 toIdeal = idealBallPos - bp; toIdeal.y = 0f;
@@ -1061,53 +1096,57 @@ namespace Craquez
             if (knockQueued)
             {
                 knockQueued = false;
-                float baseSpd = Mathf.Max(spd, wm * sprintSpeed * 0.82f);
-                float extraK = Random.Range(3.4f, 4.3f) * Mathf.Lerp(1.10f, 1f, grip);
+                float baseSpd = Mathf.Max(spd, wm * sprintSpeed * 0.85f);
+                float extraK = Random.Range(3.6f, 4.5f) * Mathf.Lerp(1.12f, 1f, grip);
                 Vector3 vk = wd * (baseSpd + extraK);
-                Compat.SetVelocity(ball.Body, new Vector3(vk.x, Mathf.Min(bv.y, 0.22f), vk.z));
-                ball.Body.angularVelocity = Vector3.Cross(Vector3.up, wd) * (vk.magnitude / Arena.BallRadius) * 0.88f;
-                burstUntil = now + 1.15f;
+                Compat.SetVelocity(ball.Body, new Vector3(vk.x, Mathf.Min(bv.y, 0.25f), vk.z));
+                ball.Body.angularVelocity = Vector3.Cross(Vector3.up, wd) * (vk.magnitude / Arena.BallRadius) * 0.9f;
+                burstUntil = now + 1.2f;
                 lastTouchAt = now;
-                nextTouchAt = now + 0.48f;
+                nextTouchAt = now + 0.5f;
                 Play("Arrancada", 0.08f);
                 Move("ADIANTADA");
                 return;
             }
 
             // Entre um toque e outro da passada, guia suavemente sem travar o rolamento natural na grama
-            if (now < nextTouchAt && !sharpTurn && toIdeal.magnitude < 0.65f)
+            if (now < nextTouchAt && !sharpTurn && toIdeal.magnitude < 0.6f)
             {
-                Vector3 guideVel = velocity + toIdeal * (sprintHeld ? 4.8f : 6.2f);
+                float guideGain = sprintHeld ? 5.2f : 6.8f;
+                Vector3 guideVel = velocity + toIdeal * guideGain;
                 guideVel.y = 0f;
-                Vector3 nv = Vector3.MoveTowards(flatBv, guideVel, (sprintHeld ? 14f : 18f) * grip * dt);
-                Compat.SetVelocity(ball.Body, new Vector3(nv.x, Mathf.Min(bv.y, 0.18f), nv.z));
+                Vector3 nv = Vector3.MoveTowards(flatBv, guideVel, (sprintHeld ? 15f : 20f) * grip * dt);
+                Compat.SetVelocity(ball.Body, new Vector3(nv.x, Mathf.Min(bv.y, 0.2f), nv.z));
                 if (nv.sqrMagnitude > 0.02f)
                     ball.Body.angularVelocity = Vector3.Cross(Vector3.up, nv) / Arena.BallRadius;
                 return;
             }
 
-            if (sharpTurn && now - lastTouchAt < 0.09f) return;
+            if (sharpTurn && now - lastTouchAt < 0.08f) return;
 
             Transform foot;
             Vector3 footPos;
             float fd = FootDistance(bp, out foot, out footPos);
-            bool footReady = fd < Arena.BallRadius + 0.28f || distToControlPt < 0.42f || sharpTurn || now > nextTouchAt + 0.18f || foot == null;
+            bool footReady = fd < Arena.BallRadius + 0.25f || distToControlPt < 0.38f || sharpTurn || now > nextTouchAt + 0.15f || foot == null;
             if (!footReady) return;
 
             // Toque cadenciado da chuteira na bola: leve impulso à frente que decai naturalmente pelo atrito da grama
             float runAlign = spd > 0.2f ? Mathf.Max(0.25f, Vector3.Dot(velocity.normalized, wd)) : 1f;
-            float carrySpeed = Mathf.Max(spd * runAlign, wm * (sprintHeld ? sprintSpeed : jogSpeed) * 0.82f);
-            float touchPush = sprintHeld ? Random.Range(1.15f, 1.55f) : Random.Range(0.65f, 0.95f);
-            if (sharpTurn) { carrySpeed *= 0.82f; touchPush = 0.75f; }
+            float carrySpeed = Mathf.Max(spd * runAlign, wm * (sprintHeld ? sprintSpeed : jogSpeed) * 0.85f);
+            float touchPush = sprintHeld ? Random.Range(1.2f, 1.6f) : Random.Range(0.7f, 1.0f);
+            if (sharpTurn) { carrySpeed *= 0.78f; touchPush = 0.7f; }
 
-            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * 2.8f;
+            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * 3.0f;
             vTouch.y = 0f;
-            Compat.SetVelocity(ball.Body, new Vector3(vTouch.x, Mathf.Min(bv.y, 0.18f), vTouch.z));
+            Compat.SetVelocity(ball.Body, new Vector3(vTouch.x, Mathf.Min(bv.y, 0.2f), vTouch.z));
             ball.Body.angularVelocity = Vector3.Cross(Vector3.up, vTouch) / Arena.BallRadius;
 
-            float cadence = sprintHeld ? 0.27f : 0.23f;
+            // Cadência adaptativa: mais toques em sprint, menos em trote
+            float cadence = sprintHeld ? 0.25f : 0.22f;
+            // Variação natural da cadência (±4%)
+            float cadenceVar = Random.Range(0.96f, 1.04f);
             lastTouchAt = now;
-            nextTouchAt = now + cadence * Random.Range(0.94f, 1.06f);
+            nextTouchAt = now + cadence * cadenceVar;
         }
 
         // ------------------------------------------------------------ Cálculo Determinístico do Chute
@@ -1380,39 +1419,44 @@ namespace Craquez
             Vector3 d = passTarget - from; d.y = 0f;
             float D = Mathf.Max(0.5f, d.magnitude);
             Vector3 dir = d / D;
-            float sigma = (0.9f + passError * 7.5f + offFoot * 3.2f + velocity.magnitude * 0.10f) * accuracyScale;
+            float sigma = (0.85f + passError * 7.0f + offFoot * 3.0f + velocity.magnitude * 0.08f) * accuracyScale;
             var ws = WeatherSystem.Instance;
-            if (ws != null && ws.P != null) sigma += ws.P.wetness * 1.0f;
+            if (ws != null && ws.P != null) sigma += ws.P.wetness * 0.9f;
             dir = Quaternion.AngleAxis(Gauss() * sigma, Vector3.up) * dir;
-            float lenErr = 1f + Gauss() * (0.025f + passError * 0.075f);
-            float pBoost = Mathf.Lerp(0.88f, 1.24f, passPower01);
+            float lenErr = 1f + Gauss() * (0.02f + passError * 0.065f);
+            float pBoost = Mathf.Lerp(0.9f, 1.28f, passPower01);
             Vector3 v;
+
             if (!passLofted)
             {
+                // Passe rasteiro: velocidade baseada na distância com curva de aceleração natural
                 float roll = ws != null ? ws.RollingDeceleration : 1.1f;
-                float arrive = Mathf.Lerp(8.2f, 12.5f, Mathf.Clamp01(D / 38f)) * pBoost;
-                float v0 = Mathf.Sqrt(arrive * arrive + 2f * roll * 1.65f * D) * lenErr;
-                v0 = Mathf.Clamp(v0, 8.5f, 30f);
-                v = dir * v0 + Vector3.up * 0.22f;
-                spin = Vector3.Cross(Vector3.up, dir) * (v0 / Arena.BallRadius) * 0.92f;
+                float targetSpeed = Mathf.Lerp(9.5f, 14.5f, Mathf.Clamp01(D / 35f)) * pBoost;
+                // Compensação do atrito da grama para chegar na velocidade alvo
+                float v0 = Mathf.Sqrt(targetSpeed * targetSpeed + 2f * roll * 1.55f * D) * lenErr;
+                v0 = Mathf.Clamp(v0, 9f, 32f);
+                v = dir * v0 + Vector3.up * 0.18f;
+                // Backspin leve para manter a bola no chão
+                spin = Vector3.Cross(Vector3.up, dir) * (v0 / Arena.BallRadius) * 0.95f;
             }
             else if (passWhipped)
             {
                 // Cruzamento tenso com curva (Magnus lateral + topspin mergulhando na área estilo eFootball)
-                float T = Mathf.Clamp(D / (23f * pBoost), 0.58f, 1.55f);
+                float T = Mathf.Clamp(D / (24f * pBoost), 0.55f, 1.5f);
                 float g = -Physics.gravity.y;
-                float horiz = D / T * 1.06f * lenErr;
-                v = dir * horiz + Vector3.up * (0.5f * g * T + 0.35f);
-                float sideCurl = Mathf.Sign(from.z == 0f ? 1f : -from.z) * 26f;
-                spin = Vector3.up * sideCurl + Vector3.Cross(Vector3.up, dir) * 12f;
+                float horiz = D / T * 1.05f * lenErr;
+                v = dir * horiz + Vector3.up * (0.5f * g * T + 0.32f);
+                float sideCurl = Mathf.Sign(from.z == 0f ? 1f : -from.z) * 28f;
+                spin = Vector3.up * sideCurl + Vector3.Cross(Vector3.up, dir) * 14f;
             }
             else
             {
-                float T = Mathf.Clamp(D / (20.5f * pBoost), 0.65f, 2.05f);
+                // Passe alto / lançamento: trajetória mais natural
+                float T = Mathf.Clamp(D / (21.5f * pBoost), 0.62f, 2.0f);
                 float g = -Physics.gravity.y;
-                float horiz = D / T * 1.07f * lenErr;
-                v = dir * horiz + Vector3.up * (0.5f * g * T + 0.25f);
-                spin = Vector3.Cross(dir, Vector3.up) * 14f;
+                float horiz = D / T * 1.06f * lenErr;
+                v = dir * horiz + Vector3.up * (0.5f * g * T + 0.22f);
+                spin = Vector3.Cross(dir, Vector3.up) * 16f;
             }
             passWhipped = false;
             return v;
@@ -1463,9 +1507,6 @@ namespace Craquez
             }
             if (grounder != null) grounder.grounding = !fallen && Time.time >= getUpUntil && !Sliding;
         }
-        float fallStartedAt = -1f;
-        float hurtGetUpAt = -1f;
-        float staggerUntil;
         public bool Staggered { get { return Time.time < staggerUntil; } }
 
         /// <summary>Toca um estado do Animator se ele existir (ou o alternativo).</summary>

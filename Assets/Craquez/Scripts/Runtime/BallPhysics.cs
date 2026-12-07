@@ -408,27 +408,52 @@ namespace Craquez
                 float sp = vh.magnitude;
                 float decel = ws != null ? ws.RollingDeceleration : 1.1f;
                 float perMeter = 0f;
-                if (surf == Superficie.Encharcado)
+
+                // Parâmetros de atrito por superfície (ajustados para melhor resposta na condução)
+                float rollFriction = 0f;
+                float slideFrictionMult = 1f;
+                float angularDamping = 1f;
+
+                switch (surf)
                 {
-                    decel *= Mathf.Lerp(0.6f, 0.4f, depth);   // película d'água: a bola desliza mais
+                    case Superficie.Grama:
+                        rollFriction = 0.02f;
+                        slideFrictionMult = 1f;
+                        angularDamping = Mathf.Exp(-0.08f * dt);
+                        break;
+                    case Superficie.Molhada:
+                        rollFriction = 0.015f;
+                        slideFrictionMult = 0.8f;
+                        angularDamping = Mathf.Exp(-0.05f * dt);
+                        decel *= Mathf.Lerp(1f, 0.85f, wet);
+                        break;
+                    case Superficie.Encharcado:
+                        rollFriction = 0.01f;
+                        slideFrictionMult = 0.6f;
+                        angularDamping = Mathf.Exp(-0.03f * dt);
+                        decel *= Mathf.Lerp(0.6f, 0.4f, depth);   // película d'água: a bola desliza mais
+                        break;
+                    case Superficie.Poca:
+                        rollFriction = 0.03f;
+                        slideFrictionMult = 1.2f;
+                        angularDamping = Mathf.Exp(-0.12f * dt);
+                        decel += 3.5f * depth;
+                        perMeter = 1.7f * depth;                   // v(x) ≈ v0·e^(-k·x): a água "segura" a bola
+                        splashCooldown -= dt;
+                        if (sp > 0.8f && splashCooldown <= 0f && ws != null)
+                        {
+                            ws.Splash(Body.position, Mathf.Clamp01(sp / 12f));
+                            splashCooldown = Mathf.Lerp(0.25f, 0.07f, Mathf.Clamp01(sp / 15f));
+                        }
+                        break;
                 }
-                else if (surf == Superficie.Poca)
-                {
-                    decel += 3.5f * depth;
-                    perMeter = 1.7f * depth;                   // v(x) ≈ v0·e^(-k·x): a água "segura" a bola
-                    w *= Mathf.Exp(-6f * dt);
-                    splashCooldown -= dt;
-                    if (sp > 0.8f && splashCooldown <= 0f && ws != null)
-                    {
-                        ws.Splash(Body.position, Mathf.Clamp01(sp / 12f));
-                        splashCooldown = Mathf.Lerp(0.25f, 0.07f, Mathf.Clamp01(sp / 15f));
-                    }
-                }
+
+                decel += rollFriction * 9.81f;
 
                 if (sp > 1e-4f)
                 {
                     // atrito de deslizamento até atingir rolamento puro (bola com efeito "morde" o gramado)
-                    float mu = SlideFriction(surf, wet);
+                    float mu = SlideFriction(surf, wet) * slideFrictionMult;
                     Vector3 rollW = Vector3.Cross(Vector3.up, vh) / Arena.BallRadius;
                     Vector3 contactV = vh + Vector3.Cross(w, -Vector3.up * Arena.BallRadius);
                     float slip = contactV.magnitude;
@@ -439,7 +464,11 @@ namespace Craquez
                         vh -= d * dv;
                         w += Vector3.Cross(-Vector3.up * Arena.BallRadius, -d * dv) * 1.5f / (Arena.BallRadius * Arena.BallRadius);
                     }
-                    else w = Vector3.Lerp(w, rollW, 1f - Mathf.Exp(-12f * dt));
+                    else
+                    {
+                        // Transição suave para rolamento puro com damping angular baseado na superfície
+                        w = Vector3.Lerp(w, rollW, 1f - angularDamping);
+                    }
 
                     sp = vh.magnitude;
                     float newSp = Mathf.Max(0f, sp - (decel + perMeter * sp * sp) * dt);
@@ -456,6 +485,7 @@ namespace Craquez
             }
             else if (!grounded)
             {
+                // Damping angular no ar (resistência do ar na rotação)
                 Body.angularVelocity = w * Mathf.Exp(-0.05f * dt);
             }
 

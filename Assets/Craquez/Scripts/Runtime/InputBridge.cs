@@ -20,7 +20,7 @@ namespace Craquez
     /// e toque no esquema oficial de controles estilo eFootball:
     /// - Ataque (Com a Bola):
     ///     * LS / WASD / Setas: Conduzir e Mirar
-    ///     * R2 / RT (Shift): Correr (Dash)
+    ///     * R2 / RT (analógico): Correr (Dash) - pressão sensível
     ///     * ✕ / A (Z / J): Passe Rasteiro (segurar = regula força/distância)
     ///     * △ / Y (Q / U): Passe em Profundidade (L1 + △ = Profundidade por Cobertura)
     ///     * ○ / B (E / L): Passe Alto / Cruzamento (no layout Padrão)
@@ -29,7 +29,7 @@ namespace Craquez
     ///     * L1 / LB (X / LeftAlt): Modificador (Cavadinha / Lançamento em profundidade / Adiantada)
     /// - Defesa (Sem a Bola):
     ///     * ✕ / A (Z / J): Pressão (segurar aproxima e desarma no alcance)
-    ///     * L2 / LT ou R1 / RB (LeftCtrl / F): Cercar (Match-up)
+    ///     * L2 / LT (analógico): Cercar (Match-up) - pressão sensível
     ///     * □ / X (Espaço / K): Bote / Jogo de corpo
     ///     * ○ / B (E / L): Carrinho (Sliding Tackle)
     ///     * L1 / LB (X / LeftAlt): Trocar Cursor (Trocar Jogador)
@@ -48,6 +48,15 @@ namespace Craquez
 #if ENABLE_INPUT_SYSTEM
         static Gamepad Pad { get { return Gamepad.current; } }
 
+        /// <summary>Dead zone do analógico esquerdo (movimento).</summary>
+        const float LeftStickDeadZone = 0.12f;
+        /// <summary>Dead zone do analógico direito (câmera).</summary>
+        const float RightStickDeadZone = 0.16f;
+        /// <summary>Limiar do gatilho para considerar pressionado.</summary>
+        const float TriggerThreshold = 0.30f;
+        /// <summary>Limiar do gatilho para sprint total (R2/RT pressionado fundo).</summary>
+        const float SprintTriggerThreshold = 0.75f;
+
         /// <summary>Um controle físico (Bluetooth/USB) foi mexido neste quadro: os controles de toque saem da tela.</summary>
         public static bool GamepadActive
         {
@@ -55,9 +64,12 @@ namespace Craquez
             {
                 var gp = Pad;
                 if (gp == null) return false;
-                if (gp.leftStick.ReadValue().sqrMagnitude > 0.09f || gp.rightStick.ReadValue().sqrMagnitude > 0.09f || gp.dpad.ReadValue().sqrMagnitude > 0.25f) return true;
+                Vector2 ls = gp.leftStick.ReadValue();
+                Vector2 rs = gp.rightStick.ReadValue();
+                if (ls.sqrMagnitude > LeftStickDeadZone * LeftStickDeadZone || rs.sqrMagnitude > RightStickDeadZone * RightStickDeadZone || gp.dpad.ReadValue().sqrMagnitude > 0.25f) return true;
+                if (gp.leftTrigger.ReadValue() > TriggerThreshold || gp.rightTrigger.ReadValue() > TriggerThreshold) return true;
                 return gp.buttonSouth.isPressed || gp.buttonEast.isPressed || gp.buttonWest.isPressed || gp.buttonNorth.isPressed ||
-                       gp.leftShoulder.isPressed || gp.rightShoulder.isPressed || gp.leftTrigger.isPressed || gp.rightTrigger.isPressed || gp.startButton.isPressed;
+                       gp.leftShoulder.isPressed || gp.rightShoulder.isPressed || gp.startButton.isPressed || gp.selectButton.isPressed;
             }
         }
 
@@ -183,6 +195,32 @@ namespace Craquez
             return action;
         }
 
+        /// <summary>Retorna a pressão do gatilho direito (R2/RT) para sprint analógico (0..1).</summary>
+        public static float RightTriggerValue
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var gp = Pad;
+                if (gp != null) return gp.rightTrigger.ReadValue();
+#endif
+                return 0f;
+            }
+        }
+
+        /// <summary>Retorna a pressão do gatilho esquerdo (L2/LT) para cercar analógico (0..1).</summary>
+        public static float LeftTriggerValue
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var gp = Pad;
+                if (gp != null) return gp.leftTrigger.ReadValue();
+#endif
+                return 0f;
+            }
+        }
+
         // ------------------------------------------------------------ movimento e visão
 
         public static Vector2 Move
@@ -204,10 +242,11 @@ namespace Craquez
                 {
                     Vector2 s = gp.leftStick.ReadValue();
                     float mag = s.magnitude;
-                    if (mag > 0.11f)
+                    if (mag > LeftStickDeadZone)
                     {
-                        float t = Mathf.Clamp01((mag - 0.11f) / 0.81f);
-                        m += (s / mag) * Mathf.Pow(t, 1.12f);
+                        float t = Mathf.Clamp01((mag - LeftStickDeadZone) / (1f - LeftStickDeadZone));
+                        // Curva de resposta mais natural (exponencial suave)
+                        m += (s / mag) * Mathf.Pow(t, 1.15f);
                     }
                     m += gp.dpad.ReadValue();
                 }
@@ -232,14 +271,14 @@ namespace Craquez
                 {
                     Vector2 s = gp.rightStick.ReadValue();
                     float mag = s.magnitude;
-                    if (mag > 0.16f) return (s / mag) * Mathf.Clamp01((mag - 0.16f) / 0.78f);
+                    if (mag > RightStickDeadZone) return (s / mag) * Mathf.Clamp01((mag - RightStickDeadZone) / (1f - RightStickDeadZone));
                 }
 #endif
                 return Vector2.zero;
             }
         }
 
-        /// <summary>Correr (Dash eFootball): R2 / RT, Shift ou botão CORRER.</summary>
+        /// <summary>Correr (Dash eFootball): R2 / RT (analógico), Shift ou botão CORRER.</summary>
         public static bool Sprint
         {
             get
@@ -248,11 +287,30 @@ namespace Craquez
 #if ENABLE_INPUT_SYSTEM
                 if (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed)) v = true;
                 var gp = Pad;
-                if (gp != null && (gp.rightTrigger.ReadValue() > 0.30f || gp.leftStickButton.isPressed)) v = true;
+                if (gp != null)
+                {
+                    // Gatilho analógico para sprint progressivo
+                    if (gp.rightTrigger.ReadValue() > TriggerThreshold) v = true;
+                    // Botão de stick esquerdo (L3) como alternativa
+                    if (gp.leftStickButton.isPressed) v = true;
+                }
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) v = true;
 #endif
                 return v;
+            }
+        }
+
+        /// <summary>Sprint analógico: retorna a pressão do R2/RT (0..1) para controle fino de velocidade.</summary>
+        public static float SprintAxis
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var gp = Pad;
+                if (gp != null) return Mathf.Clamp01(gp.rightTrigger.ReadValue());
+#endif
+                return Sprint ? 1f : 0f;
             }
         }
 
@@ -371,7 +429,7 @@ namespace Craquez
             }
         }
 
-        /// <summary>Cercar defensivo (Match-up no eFootball): L2 / LT, R1 / RB, LeftCtrl ou deslizar PRESSÃO p/ cima.</summary>
+        /// <summary>Cercar defensivo (Match-up no eFootball): L2 / LT (analógico), R1 / RB, LeftCtrl ou deslizar PRESSÃO p/ cima.</summary>
         public static bool MatchUp
         {
             get
@@ -379,11 +437,24 @@ namespace Craquez
                 bool v = VirtualMatchUp || Skill;
 #if ENABLE_INPUT_SYSTEM
                 if (Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed)) v = true;
-                if (Pad != null && Pad.leftTrigger.ReadValue() > 0.30f) v = true;
+                if (Pad != null && Pad.leftTrigger.ReadValue() > TriggerThreshold) v = true;
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) v = true;
 #endif
                 return v;
+            }
+        }
+
+        /// <summary>Eixo analógico do cercar (L2/LT): retorna pressão 0..1 para controle fino de intensidade do jockey.</summary>
+        public static float MatchUpAxis
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var gp = Pad;
+                if (gp != null) return Mathf.Clamp01(gp.leftTrigger.ReadValue());
+#endif
+                return MatchUp ? 1f : 0f;
             }
         }
 

@@ -8,25 +8,26 @@ namespace Craquez
     /// </summary>
     public class CameraRig : MonoBehaviour
     {
-        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10 }
+        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10, EstadioProximo = 11 }
 
-        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol, Modo.VisaoJogador };
-        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
-        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.VisaoJogador, Modo.Aerea, Modo.Dinamica };
+        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol };
+        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.EstadioProximo, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
+        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.EstadioProximo, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.Aerea, Modo.Dinamica };
 
         public static string Nome(Modo m)
         {
             switch (m)
             {
-                case Modo.Estadio: return "Estádio Ampla (EA / eFootball)";
-                case Modo.AtrasDoJogador: return "Atrás do atacante";
+                case Modo.Estadio: return "Estádio Panorâmica";
+                case Modo.EstadioProximo: return "Estádio Próxima";
+                case Modo.AtrasDoJogador: return "Atrás do Atacante";
                 case Modo.Dinamica: return "Dinâmica (baixa)";
                 case Modo.TV: return "Transmissão TV";
-                case Modo.LateralProxima: return "Lateral próxima (2 lados)";
+                case Modo.LateralProxima: return "Lateral Próxima (2 lados)";
                 case Modo.Aerea: return "Aérea";
-                case Modo.AtrasDoGol: return "Atrás do gol";
+                case Modo.AtrasDoGol: return "Atrás do Gol";
                 case Modo.Goleiro: return "Goleiro";
-                case Modo.VisaoJogador: return "Visão do jogador";
+                case Modo.VisaoJogador: return "Visão do Jogador";
                 case Modo.Comemoracao: return "Comemoração";
                 default: return "Menu";
             }
@@ -125,20 +126,35 @@ namespace Craquez
             {
                 case Modo.Estadio:
                     {
-                        // Câmera padrão EA FC / eFootball com zoom ampliado (Estádio Ampla):
-                        // Tribuna central com zoom nítido sobre uniformes/bola, mantendo visão ampla e acompanhamento fluido até as áreas.
-                        float leadX = bp.x + ballLead.x * 0.9f + peek.x * 9f;
-                        float leadZ = bp.z + ballLead.z * 0.65f + peek.y * 5f;
+                        // Estádio Panorâmica (padrão EA FC / eFootball) com zoom ampliado:
+                        // Tribuna central com visão tática ampla e zoom reforçado sobre jogadores, uniformes e bola.
+                        float leadX = bp.x + ballLead.x * 0.88f + peek.x * 9f;
+                        float leadZ = bp.z + ballLead.z * 0.62f + peek.y * 5f;
                         float boxFactor = Mathf.InverseLerp(20f, 47f, Mathf.Abs(bp.x));
-                        float camX = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.12f) * 0.62f, -29.5f, 29.5f);
-                        float lookX = Mathf.Clamp(leadX * 0.80f, -40.5f, 40.5f);
-                        float lookZ = Mathf.Clamp(leadZ * 0.42f, -12.5f, 13.5f) + 1.0f;
-                        pos = new Vector3(camX, Mathf.Lerp(19.6f, 17.6f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(14.8f, 12.8f, boxFactor));
-                        look = new Vector3(lookX, 0.60f, lookZ);
+                        float camX = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.12f) * 0.60f, -28.5f, 28.5f);
+                        float lookX = Mathf.Clamp(leadX * 0.78f, -39.5f, 39.5f);
+                        float lookZ = Mathf.Clamp(leadZ * 0.40f, -11.5f, 12.5f) + 1.1f;
+                        pos = new Vector3(camX, Mathf.Lerp(20.4f, 18.2f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(15.2f, 13.2f, boxFactor));
+                        look = new Vector3(lookX, 0.58f, lookZ);
                         float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
-                        // Zoom mais próximo que destaca detalhes de malhas e uniformes mantendo amplo domínio tático
-                        float baseV = 2f * Mathf.Atan(0.535f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
-                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.6f, boxFactor), 29.5f, 38f);
+                        float baseV = 2f * Mathf.Atan(0.555f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV, baseV - 2.5f, boxFactor), 30.5f, 39f);
+                        break;
+                    }
+                case Modo.EstadioProximo:
+                    {
+                        // Estádio Próxima: tribuna central ainda mais próxima da ação com zoom bem pronunciado
+                        float leadX = bp.x + ballLead.x * 0.90f + peek.x * 8f;
+                        float leadZ = bp.z + ballLead.z * 0.68f + peek.y * 5f;
+                        float boxFactor = Mathf.InverseLerp(20f, 47f, Mathf.Abs(bp.x));
+                        float camX = Mathf.Clamp(Mathf.Lerp(leadX, pp.x, 0.14f) * 0.68f, -32f, 32f);
+                        float lookX = Mathf.Clamp(leadX * 0.84f, -42.5f, 42.5f);
+                        float lookZ = Mathf.Clamp(leadZ * 0.48f, -14f, 15f) + 0.9f;
+                        pos = new Vector3(camX, Mathf.Lerp(17.8f, 15.8f, boxFactor), -Arena.HalfWidth - Mathf.Lerp(12.2f, 10.4f, boxFactor));
+                        look = new Vector3(lookX, 0.62f, lookZ);
+                        float aspect = cam != null && cam.aspect > 0.5f ? cam.aspect : 1.7778f;
+                        float baseV2 = 2f * Mathf.Atan(0.465f / Mathf.Min(aspect, 1.85f)) * Mathf.Rad2Deg;
+                        fov = Mathf.Clamp(Mathf.Lerp(baseV2, baseV2 - 2.4f, boxFactor), 26f, 33.5f);
                         break;
                     }
                 case Modo.TV when matchMode:
@@ -168,7 +184,6 @@ namespace Craquez
                     }
                 case Modo.VisaoJogador:
                     {
-                        // olhos do jogador: estabiliza o balanço vertical da corrida e acompanha a bola na visão periférica
                         Transform headTf = ActiveHead();
                         Vector3 rawHead = headTf != null ? headTf.position : pp + Vector3.up * 1.66f;
                         if (smoothedHeadY <= 0.01f || Mathf.Abs(rawHead.y - smoothedHeadY) > 0.6f) smoothedHeadY = rawHead.y;

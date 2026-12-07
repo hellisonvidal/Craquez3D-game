@@ -191,6 +191,14 @@ def tailor_model(fbx_path: str, kind: str) -> None:
                 if slot.material and "." in slot.material.name:
                     slot.material.name = slot.material.name.split(".")[0]
 
+    # Remapeia UVs após deformações da malha (Smart UV Project para melhor distribuição)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=66, island_margin=0.02, area_weight=0.5)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print("[ajustar_uniformes] UVs remapeadas via Smart UV Project")
+
     max_disp = float(np.linalg.norm(P - P_orig, axis=1).max())
     print(f"[ajustar_uniformes] {fbx_path} ({kind}): ajuste máx = {max_disp*100:.2f} cm, z_min = {P[:,2].min():.4f}")
 
