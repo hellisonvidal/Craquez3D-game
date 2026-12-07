@@ -380,12 +380,31 @@ namespace Craquez
         {
             pc.jockeyMode = false;
             Vector3 t = m.RestartSpot(this);
-            bool taker = m.Restart != null && m.Restart.taker == this;
+            var r = m.Restart;
+            bool taker = r != null && r.taker == this;
             float dist = Vector3.Distance(Pos, t);
             if (taker)
             {
+                if (r.etapa == MatchSession.EtapaReinicio.PegandoBola || r.etapa == MatchSession.EtapaReinicio.ColocandoBola)
+                {
+                    Stop();
+                    Acao = r.etapa == MatchSession.EtapaReinicio.PegandoBola ? "Pegando bola" : "Posicionando bola";
+                    return;
+                }
+                if (r.etapa == MatchSession.EtapaReinicio.BuscandoBola)
+                {
+                    MoveTo(t, 0.72f, dist > 3.2f, r.loosePos, 0.35f, false);
+                    Acao = "Buscando bola";
+                    return;
+                }
+                if (r.etapa == MatchSession.EtapaReinicio.LevandoBola)
+                {
+                    MoveTo(t, 0.58f, false, r.spot, 0.32f, false);
+                    Acao = "Levando bola";
+                    return;
+                }
                 // Cobrador vai caminhando/trotando naturalmente até a bola para fazer a cobrança
-                Vector3 look = dist > 0.95f ? m.Restart.spot : m.Restart.aim;
+                Vector3 look = dist > 0.95f ? r.spot : r.aim;
                 MoveTo(t, dist > 7f ? 0.52f : 0.26f, false, look, 0.30f, dist > 2.2f);
                 Acao = dist > 0.85f ? "Indo cobrar" : "Cobrador";
             }
@@ -430,8 +449,8 @@ namespace Craquez
             if (pc == null) return;
             Vector3 pos = Pos;
             target.y = 0f;
-            target.x = Mathf.Clamp(target.x, -Arena.HalfLength - 3f, Arena.HalfLength + 3f);
-            target.z = Mathf.Clamp(target.z, -Arena.HalfWidth - 3f, Arena.HalfWidth + 3f);
+            target.x = Mathf.Clamp(target.x, -Arena.FenceX + 0.9f, Arena.FenceX - 0.9f);
+            target.z = Mathf.Clamp(target.z, -Arena.FenceZ + 0.9f, Arena.FenceZ - 0.9f);
             Vector3 d = target - pos; d.y = 0f;
             float dist = d.magnitude;
 

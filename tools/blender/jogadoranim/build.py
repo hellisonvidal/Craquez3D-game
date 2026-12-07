@@ -62,8 +62,8 @@ def apply_grounded_pose(clip_name, spec, off):
                 needed_dz = max(needed_dz, min_allowed - hz)
         if needed_dz > 1e-5:
             rig.pose(spec, (off[0], off[1], off[2] + needed_dz))
-    elif clip_name == 'Lateral':
-        # Regra 15 IFAB: ambos os pés apoiados no gramado durante o arremesso lateral
+    elif clip_name in ('Lateral', 'PegarBola', 'ColocarBola'):
+        # Regra 15 IFAB / reposição: ambos os pés apoiados no gramado sem atravessar o chão
         lf_z = (arm.matrix_world @ arm.pose.bones['mixamorig:LeftFoot'].head).z
         rf_z = (arm.matrix_world @ arm.pose.bones['mixamorig:RightFoot'].head).z
         min_foot = min(lf_z, rf_z)
@@ -87,6 +87,8 @@ CLIPS = {
     'PasseLongo':    [(0, P('BASE')), (6, P('PL_ARMAR')), (11, P('PL_IMPACTO')), (17, P('PL_FINAL')), (24, P('BASE'))],
     'DominioCurto':  [(0, P('BASE')), (5, P('DOM_RECEBE')), (10, P('DOM_AMORTECE')), (16, P('BASE'))],
     'Lateral':       [(0, P('LAT_CARREGA')), (9, P('LAT_ARCO')), (16, P('LAT_SOLTA')), (23, P('LAT_FINAL')), (32, P('BASE'))],
+    'PegarBola':     [(0, P('IDLE_A')), (6, P('PB_AGACHA')), (11, P('PB_PEGA')), (19, P('PB_SEGURA'))],
+    'ColocarBola':   [(0, P('PB_SEGURA')), (7, P('PB_PEGA')), (13, P('PB_AGACHA')), (20, P('IDLE_A'))],
 }
 for base in ('FintaCorpo', 'Pedalada', 'Puxada'):
     CLIPS[base + 'Esq'] = [(f, posekit.mirror(s, h)) for f, (s, h) in CLIPS[base + 'Dir']]

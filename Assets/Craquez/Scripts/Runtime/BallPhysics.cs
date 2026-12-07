@@ -59,10 +59,6 @@ namespace Craquez
         bool trailActive;
         float lastImpactTime;
 
-        // Marcador 3D de visibilidade da bola no gramado (sombra nítida + anel sutil de altura/distância p/ câmeras amplas)
-        Transform groundMarker, shadowMarker;
-        Material markerMat, shadowMat;
-
         static bool IsFinite(Vector3 v)
         {
             return !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z) &&
@@ -111,110 +107,6 @@ namespace Craquez
                     ballTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     trailActive = false;
                 }
-            }
-            CreateGroundLocator();
-        }
-
-        void OnDestroy()
-        {
-            if (groundMarker != null) Destroy(groundMarker.gameObject);
-            if (shadowMarker != null) Destroy(shadowMarker.gameObject);
-            if (markerMat != null) Destroy(markerMat);
-            if (shadowMat != null) Destroy(shadowMat);
-        }
-
-        void CreateGroundLocator()
-        {
-            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                        ?? Shader.Find("Universal Render Pipeline/Unlit")
-                        ?? Shader.Find("Sprites/Default");
-            if (sh == null) return;
-
-            var quadMesh = BuildFlatQuadMesh();
-
-            markerMat = new Material(sh);
-            if (markerMat.HasProperty("_BaseMap")) markerMat.SetTexture("_BaseMap", UiKit.Ring);
-            if (markerMat.HasProperty("_MainTex")) markerMat.SetTexture("_MainTex", UiKit.Ring);
-            if (markerMat.HasProperty("_Surface")) markerMat.SetFloat("_Surface", 1f);
-            if (markerMat.HasProperty("_ZWrite")) markerMat.SetFloat("_ZWrite", 0f);
-            markerMat.renderQueue = 3005;
-
-            shadowMat = new Material(sh);
-            if (shadowMat.HasProperty("_BaseMap")) shadowMat.SetTexture("_BaseMap", UiKit.Circle);
-            if (shadowMat.HasProperty("_MainTex")) shadowMat.SetTexture("_MainTex", UiKit.Circle);
-            if (shadowMat.HasProperty("_Surface")) shadowMat.SetFloat("_Surface", 1f);
-            if (shadowMat.HasProperty("_ZWrite")) shadowMat.SetFloat("_ZWrite", 0f);
-            shadowMat.renderQueue = 3004;
-
-            var sGo = new GameObject("SombraBola");
-            sGo.AddComponent<MeshFilter>().sharedMesh = quadMesh;
-            var sr = sGo.AddComponent<MeshRenderer>();
-            sr.sharedMaterial = shadowMat;
-            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            sr.receiveShadows = false;
-            shadowMarker = sGo.transform;
-
-            var mGo = new GameObject("MarcadorBola");
-            mGo.AddComponent<MeshFilter>().sharedMesh = quadMesh;
-            var mr = mGo.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = markerMat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            groundMarker = mGo.transform;
-        }
-
-        static Mesh sharedQuadMesh;
-        static Mesh BuildFlatQuadMesh()
-        {
-            if (sharedQuadMesh != null) return sharedQuadMesh;
-            var m = new Mesh { name = "BallGroundQuad" };
-            m.vertices = new[]
-            {
-                new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, -0.5f),
-                new Vector3(-0.5f, 0f, 0.5f),  new Vector3(0.5f, 0f, 0.5f)
-            };
-            m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
-            m.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-            m.triangles = new[] { 0, 2, 1, 1, 2, 3 };
-            m.RecalculateBounds();
-            sharedQuadMesh = m;
-            return m;
-        }
-
-        static void SetUnlitColor(Material m, Color c)
-        {
-            if (m == null) return;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-        }
-
-        void UpdateGroundLocator()
-        {
-            Vector3 p = transform.position;
-            if (!IsFinite(p)) return;
-            float h = Mathf.Max(0f, p.y - Arena.BallRadius);
-            Camera cam = Camera.main;
-            float camDist = cam != null ? Vector3.Distance(cam.transform.position, p) : 25f;
-            float wideBoost = Mathf.InverseLerp(18f, 52f, camDist);
-
-            if (shadowMarker != null)
-            {
-                shadowMarker.position = new Vector3(p.x, 0.011f, p.z);
-                float shSize = Mathf.Lerp(0.32f, 0.72f, Mathf.Clamp01(h / 7f)) + wideBoost * 0.10f;
-                shadowMarker.localScale = new Vector3(shSize, 1f, shSize);
-                float shAlpha = Mathf.Lerp(0.46f, 0.18f, Mathf.Clamp01(h / 12f));
-                SetUnlitColor(shadowMat, new Color(0f, 0f, 0f, shAlpha));
-            }
-            if (groundMarker != null)
-            {
-                groundMarker.position = new Vector3(p.x, 0.014f, p.z);
-                float ringSize = Mathf.Lerp(0.52f, 1.35f, Mathf.Clamp01(h / 9f)) + wideBoost * 0.34f;
-                groundMarker.localScale = new Vector3(ringSize, 1f, ringSize);
-                float ringAlpha = IsHeld ? 0.18f : Mathf.Clamp01(0.28f + wideBoost * 0.44f + Mathf.Clamp01(h / 6f) * 0.25f);
-                Color ringCol = h > 1.1f
-                    ? new Color(1f, 0.90f, 0.25f, ringAlpha)
-                    : new Color(1f, 1f, 1f, ringAlpha * 0.85f);
-                SetUnlitColor(markerMat, ringCol);
             }
         }
 
@@ -339,7 +231,6 @@ namespace Craquez
                     trailActive = false;
                 }
             }
-            UpdateGroundLocator();
         }
 
         // ---------------------------------------------------------------- forças

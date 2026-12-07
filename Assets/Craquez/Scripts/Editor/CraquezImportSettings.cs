@@ -13,7 +13,7 @@ namespace Craquez.EditorTools
     public class CraquezImportSettings : AssetPostprocessor
     {
         const string Root = "Assets/Craquez/";
-        public const int Version = 24;
+        public const int Version = 25;
 
         static readonly string[] LoopClips =
         {
@@ -188,9 +188,9 @@ namespace Craquez.EditorTools
             if (f.StartsWith("Grama") || f == "Poca_Normal" || f == "Rede" || f == "Nuvens")
             {
                 ti.wrapMode = TextureWrapMode.Repeat;
-                ti.anisoLevel = f.StartsWith("Grama") ? 16 : 9;
+                ti.anisoLevel = (f.StartsWith("Grama") || f == "Rede") ? 16 : 9;
                 ti.mipmapEnabled = true;
-                if (f.StartsWith("Grama")) ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                if (f.StartsWith("Grama") || f == "Rede") ti.textureCompression = TextureImporterCompression.CompressedHQ;
             }
             if (f == "Poca_Mascara" || f == "Chuva_Gota" || f == "Respingo" || f == "Rede" || f == "Nuvens" || f == "UI_Circulo" || f == "Anel")
             {
@@ -209,7 +209,13 @@ namespace Craquez.EditorTools
                 ti.mipmapEnabled = false;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             }
-            if (f == "Rede") ti.mipmapEnabled = true;
+            if (f == "Rede")
+            {
+                ti.maxTextureSize = 1024;
+                ti.mipmapEnabled = true;
+                ti.mipMapsPreserveCoverage = true;
+                ti.alphaTestReferenceValue = 0.22f;
+            }
             if (assetPath.Contains("/Rostos/"))
             {
                 // rostos: a UV da cabeça dá a volta (costura atrás) -> repete em U; 512 px bastam

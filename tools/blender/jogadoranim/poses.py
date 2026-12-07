@@ -220,3 +220,20 @@ LAT_FINAL = merge(leg('Left', 28, 36, 10, 6), leg('Right', 0, 26, -6, 6),
                   spine(28, neck=10, head=6))
 LAT_FINAL_H = (0.0, 0.08, -0.07)
 
+# ---- buscar, abaixar para pegar a bola com as mãos e depositá-la na marca de cobrança (PegarBola / ColocarBola)
+PB_AGACHA = merge(leg('Left', 60, 86, 20, 9), leg('Right', 40, 68, 16, 9),
+                  arm('Left', -38, 66, 22, -3, 10), arm('Right', -38, 66, 22, -3, 10),
+                  spine(44, neck=12, head=8))
+PB_AGACHA_H = (0.0, -0.05, -0.32)
+
+PB_PEGA = merge(leg('Left', 72, 98, 22, 10), leg('Right', 50, 82, 18, 10),
+                arm('Left', -44, 72, 16, -5, 14), arm('Right', -44, 72, 16, -5, 14),
+                spine(52, neck=14, head=10))
+PB_PEGA_H = (0.0, -0.07, -0.42)
+
+PB_SEGURA = merge(leg('Left', 16, 28, 10, 6), leg('Right', 14, 26, 10, 6),
+                  arm('Left', -34, 52, 74, -2, 8), arm('Right', -34, 52, 74, -2, 8),
+                  spine(12, neck=4, head=-2))
+PB_SEGURA_H = (0.0, -0.02, -0.04)
+
+

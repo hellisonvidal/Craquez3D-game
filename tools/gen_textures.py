@@ -62,10 +62,17 @@ for i in range(14):
     a+=np.exp(-((xx-px)**2+(yy-py)**2)/(2*2.2**2))
 a=np.clip(a,0,1)*(d<1)
 save(np.dstack([np.full((S,S),235),np.full((S,S),240),np.full((S,S),255),a*255]),'Respingo.png')
-# rede: grade com alpha (cutout)
-S=256; yy,xx=np.mgrid[0:S,0:S]; cell=32; t=3
-m=((xx%cell)<t)|((yy%cell)<t)
-save(np.dstack([np.full((S,S),245)]*3+[m*255]),'Rede.png')
+# rede: malha 512x512 de cordão trançado branco com nós nas junções (RGB 255 em toda a textura para não escurecer no mipmap)
+S=512; yy,xx=np.mgrid[0:S,0:S].astype(np.float32); cell=64.0
+dx=np.minimum(xx%cell, cell-(xx%cell))
+dy=np.minimum(yy%cell, cell-(yy%cell))
+cord_r=4.6
+cord=np.maximum(np.clip(1.35 - dx/cord_r, 0.0, 1.0), np.clip(1.35 - dy/cord_r, 0.0, 1.0))
+knot=np.clip(1.45 - np.hypot(dx, dy)/(cord_r*1.55), 0.0, 1.0)
+alpha_net=np.clip(np.maximum(cord, knot), 0.0, 1.0)
+twist=0.92 + 0.08*np.sin((xx+yy)*0.45)
+rgb_net=np.clip(242 + 13*twist, 238, 255)
+save(np.dstack([rgb_net, rgb_net, np.full((S,S),255), alpha_net*255]),'Rede.png')
 # nuvens: alpha fbm
 S=1024; c=fbm(S,6,3,9); c=np.clip((c-0.35)*2.2,0,1)
 save(np.dstack([np.full((S,S),255)]*3+[c*255]),'Nuvens.png')

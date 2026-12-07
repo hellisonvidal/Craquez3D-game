@@ -456,7 +456,18 @@ namespace Craquez
         {
             var r = Restart;
             if (r == null) return FormationTarget(m, m.time == LastPossession);
-            if (r.taker == m) return TakerStand(r);
+            if (r.taker == m)
+            {
+                if (r.etapa == EtapaReinicio.BuscandoBola || r.etapa == EtapaReinicio.PegandoBola)
+                    return Flat(r.loosePos);
+                if (r.etapa == EtapaReinicio.LevandoBola || r.etapa == EtapaReinicio.ColocandoBola)
+                {
+                    return r.tipo == TipoReinicio.Escanteio
+                        ? Flat(r.spot) - Flat(r.aim - r.spot).normalized * 0.42f
+                        : TakerStand(r);
+                }
+                return TakerStand(r);
+            }
             bool attacking = m.time == r.time;
             Vector3 spot = Flat(r.spot);
             Vector3 p = FormationTargetFor(m, attacking, spot);

@@ -416,12 +416,14 @@ namespace Craquez.EditorTools
             d["Linhas"] = Lit("Linhas", null, null, null, new Color(0.95f, 0.95f, 0.93f), 0.25f);
             d["Trave"] = Lit("Trave", null, null, null, new Color(0.97f, 0.97f, 0.97f), 0.74f, 0.06f);
 
-            var rede = Lit("Rede", T("Rede"), null, null, Color.white, 0.2f);
-            rede.SetTextureScale("_BaseMap", new Vector2(1.04f, 1.04f));
+            var rede = Lit("Rede", T("Rede"), null, null, new Color(0.97f, 0.98f, 1f, 1f), 0.26f);
+            rede.SetTextureScale("_BaseMap", new Vector2(1.08f, 1.08f));
             rede.SetFloat("_AlphaClip", 1f);
-            rede.SetFloat("_Cutoff", 0.5f);
+            rede.SetFloat("_Cutoff", 0.22f);
             rede.SetFloat("_Cull", 0f);
             Keywords(rede, true);
+            rede.SetFloat("_AlphaToMask", 0f);
+            EditorUtility.SetDirty(rede);
             d["Rede"] = rede;
 
             var poca = Lit("Poca", T("Poca_Mascara"), T("Poca_Normal"), null, new Color(0.18f, 0.28f, 0.38f, 0.84f), 0.99f, 0.22f, 0.45f);
@@ -705,6 +707,8 @@ namespace Craquez.EditorTools
             AddClipState(sm, "AtingidoCabeca", QClip("UAL1", "Hit_Head"), 1.2f, loco, 0.8f, 0.18f);
             AddClipState(sm, "Empurrado", QClip("UAL2", "Idle_Shield_Break") ?? QClip("UAL1", "Hit_Chest"), 1.2f, loco, 0.85f, 0.2f);
             AddClipState(sm, "Lateral", Clip("Jogador/Jogadas", "Lateral") ?? QClip("UAL2", "OverhandThrow"), 1.08f, loco, 0.92f, 0.18f);
+            AddClipState(sm, "PegarBola", Clip("Jogador/Jogadas", "PegarBola") ?? QClip("UAL1", "Interact"), 1.05f, loco, 0.94f, 0.18f);
+            AddClipState(sm, "ColocarBola", Clip("Jogador/Jogadas", "ColocarBola") ?? QClip("UAL1", "Interact"), 1.05f, loco, 0.94f, 0.18f);
             AddClipState(sm, "Comemorar", QClip("UAL1", "Dance_Loop"), 1f, null, 0f, 0f);
             AddClipState(sm, "ComemorarSim", QClip("UAL2", "Yes"), 1f, loco, 0.95f, 0.25f);
             AddClipState(sm, "Reclamar", QClip("UAL2", "Idle_No_Loop"), 1f, loco, 1.6f, 0.25f);
@@ -766,13 +770,13 @@ namespace Craquez.EditorTools
 
             // animações nativas do goleiro (Goleiro/Jogadas sobre o próprio Goleiro.fbx: 1:1 sem torção de pés ou braços)
             AnimationClip GkClip(string n) => Clip("Goleiro/Jogadas", n) ?? Clip("Goleiro", n);
-            var idle = GkClip("GK_Parado") ?? GkClip("GK_Pronto");
+            var idle = GkClip("GK_Pronto") ?? GkClip("GK_Parado");
             var left = GkClip("GK_DeslocarEsq");
             var right = GkClip("GK_DeslocarDir");
             var walkFwd = GkClip("GK_Andar");
             var runFwd = GkClip("GK_Correr");
             var walkBack = GkClip("GK_Recuar");
-            float sl = NativeSpeed(left, 2.2f), sr = NativeSpeed(right, 2.2f);
+            float sl = NativeSpeed(left, 1.35f), sr = NativeSpeed(right, 1.35f);
 
             BlendTree bt;
             var loco = ac.CreateBlendTreeInController("Locomocao", out bt, 0);
@@ -783,14 +787,15 @@ namespace Craquez.EditorTools
             bt.AddChild(idle, new Vector2(0f, 0f));
             bt.AddChild(left, new Vector2(-sl, 0f));
             bt.AddChild(right, new Vector2(sr, 0f));
-            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.6f));
-            if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 4.5f));
-            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -2.2f));
+            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.25f));
+            if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 3.8f));
+            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -1.45f));
             var gkCh = bt.children;
             if (gkCh.Length >= 3)
             {
-                gkCh[1].timeScale = 1.2f;
-                gkCh[2].timeScale = 1.2f;
+                gkCh[0].timeScale = 1.05f;
+                gkCh[1].timeScale = 1.25f;
+                gkCh[2].timeScale = 1.25f;
             }
             bt.children = gkCh;
             sm.defaultState = loco;
@@ -836,14 +841,18 @@ namespace Craquez.EditorTools
             goalKickBall.motion = GkClip("GK_TiroDeMeta") ?? GkClip("GK_Chutao");
             goalKickBall.speed = 1.05f;
 
+            var pickUpBall = sm.AddState("GK_PegarBola");
+            pickUpBall.motion = GkClip("GK_PegarBola") ?? GkClip("GK_PosicionarBola");
+            pickUpBall.speed = 1.05f;
+
             var directWall = sm.AddState("GK_Orientar");
-            directWall.motion = Clip("Goleiro", "GK_Orientar");
+            directWall.motion = GkClip("GK_Orientar");
 
             var placeBall = sm.AddState("GK_PosicionarBola");
-            placeBall.motion = Clip("Goleiro", "GK_PosicionarBola");
+            placeBall.motion = GkClip("GK_PosicionarBola");
 
             var missReact = sm.AddState("GK_Frustracao");
-            missReact.motion = Clip("Goleiro", "GK_Frustracao");
+            missReact.motion = GkClip("GK_Frustracao");
 
             var slideSave = sm.AddState("GK_Carrinho");
             slideSave.motion = GkClip("GK_Carrinho");
@@ -852,7 +861,7 @@ namespace Craquez.EditorTools
             slideSave.mirrorParameter = "Mirror";
 
             var waitIdle = sm.AddState("GK_Espera");
-            waitIdle.motion = GkClip("GK_Parado") ?? Clip("Goleiro", "GK_Espera");
+            waitIdle.motion = GkClip("GK_Espera") ?? GkClip("GK_Parado");
 
             var punchJump = sm.AddState("GK_Soco");
             punchJump.motion = GkClip("GK_Soco");
@@ -865,6 +874,7 @@ namespace Craquez.EditorTools
             var t5 = throwBall.AddTransition(loco); t5.hasExitTime = true; t5.exitTime = 0.92f; t5.duration = 0.25f;
             var t6 = puntBall.AddTransition(loco); t6.hasExitTime = true; t6.exitTime = 0.90f; t6.duration = 0.25f;
             var t6b = goalKickBall.AddTransition(loco); t6b.hasExitTime = true; t6b.exitTime = 0.92f; t6b.duration = 0.22f;
+            var t6c = pickUpBall.AddTransition(loco); t6c.hasExitTime = true; t6c.exitTime = 0.94f; t6c.duration = 0.2f;
             var t7 = directWall.AddTransition(loco); t7.hasExitTime = true; t7.exitTime = 0.95f; t7.duration = 0.25f;
             var t8 = placeBall.AddTransition(loco); t8.hasExitTime = true; t8.exitTime = 0.95f; t8.duration = 0.2f;
             var t9 = missReact.AddTransition(loco); t9.hasExitTime = true; t9.exitTime = 0.95f; t9.duration = 0.25f;
@@ -1332,7 +1342,7 @@ namespace Craquez.EditorTools
     [InitializeOnLoad]
     static class CraquezAutoSetup
     {
-        const int SetupSchema = 5;
+        const int SetupSchema = 6;
 
         static string Key() { return "craquez.setup.stamp." + Application.dataPath.GetHashCode(); }
         static string Stamp() { return CraquezSetup.ReadVersion() + "#" + SetupSchema; }

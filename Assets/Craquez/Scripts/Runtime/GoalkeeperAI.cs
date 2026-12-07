@@ -620,7 +620,8 @@ namespace Craquez
                     break;
 
                 case Estado.ComBola:
-                    velocity = Vector3.zero;
+                    if (repo != Reposicao.TiroDeMeta || goalKickStage == EtapaTiroMeta.Pronto)
+                        velocity = Vector3.zero;
                     ikWeight = Mathf.MoveTowards(ikWeight, 0f, dt * 6f);
                     if (diving && stateTime > 0.95f && repo == Reposicao.Nenhuma)
                     {
@@ -636,20 +637,21 @@ namespace Craquez
 
             if (anim != null)
             {
-                if (velocity.sqrMagnitude < 0.004f)
+                if (!anim.enabled) anim.enabled = true;
+                if (velocity.sqrMagnitude < 0.002f)
                 {
                     velocity = Vector3.zero;
                     float curLat = anim.GetFloat(LateralHash);
                     float curFwd = anim.GetFloat(ForwardHash);
-                    anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.03f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 8f));
-                    anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.03f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 8f));
+                    anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
+                    anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.02f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 9f));
                 }
                 else
                 {
                     float latVel = Vector3.Dot(velocity, transform.right);
                     float fwdVel = Vector3.Dot(velocity, transform.forward);
-                    anim.SetFloat(LateralHash, latVel * 1.25f, 0.12f, dt);
-                    anim.SetFloat(ForwardHash, fwdVel, 0.12f, dt);
+                    anim.SetFloat(LateralHash, latVel * 1.75f, 0.10f, dt);
+                    anim.SetFloat(ForwardHash, fwdVel * 1.35f, 0.10f, dt);
                 }
             }
 
@@ -1259,31 +1261,97 @@ namespace Craquez
 
         float ownKickIgnoreUntil = -10f;
 
-        /// <summary>Regra 16 IFAB (Tiro de Meta atual): bola imóvel no gramado na pequena área, batida SEMPRE com o pé (curta na área ou longa).</summary>
-        public void TakeGoalKick(Vector3 ballSpot)
+        enum EtapaTiroMeta { BuscandoBola, PegandoBola, LevandoBola, ColocandoBola, Pronto }
+        EtapaTiroMeta goalKickStage = EtapaTiroMeta.Pronto;
+        float goalKickStageTime;
+        bool goalKickBallGrabbed;
+
+        /// <summary>Verdadeiro quando o goleiro já buscou, depositou a bola na pequena área e recuou para bater o tiro de meta.</summary>
+        public bool GoalKickReady { get { return repo == Reposicao.TiroDeMeta && goalKickStage == EtapaTiroMeta.Pronto && !repoReleased; } }
+
+        Vector3 SafeGoalKickLoosePos(Vector3 raw)
+        {
+            float sgn = Mathf.Sign(side);
+            Vector3 p = raw;
+            // Evita ficar preso dentro dos postes/rede do gol: contorna pela lateral externa da trave se estiver atrás do gol
+            if (Mathf.Abs(p.z) < Arena.GoalHalfWidth + 0.55f && p.x * sgn > Arena.HalfLength - 0.15f)
+            {
+                float zOut = (Mathf.Abs(p.z) > 0.1f ? Mathf.Sign(p.z) : 1f) * (Arena.GoalHalfWidth + 1.05f);
+                p.z = zOut;
+            }
+            p.x = Mathf.Clamp(p.x, -Arena.FenceX + 1.1f, Arena.FenceX - 1.1f);
+            p.z = Mathf.Clamp(p.z, -Arena.FenceZ + 1.1f, Arena.FenceZ - 1.1f);
+            p.y = Arena.BallRadius;
+            return p;
+        }
+
+        /// <summary>Regra 16 IFAB (Tiro de Meta atual): goleiro vai atrás da bola que saiu, pega com as mãos, leva e deposita na pequena área para bater com o pé.</summary>
+        public void TakeGoalKick(Vector3 ballSpot, bool retrieveLooseBall = false)
         {
             diving = false;
             resolved = true;
             shotInFlight = false;
-            forbidHands = true; // Nunca usa as mãos durante nem logo após a cobrança do tiro de meta (Regra 16 IFAB)!
             SetCapsuleStanding(true);
             goalKickSpot = new Vector3(ballSpot.x, Arena.BallRadius, ballSpot.z);
-            if (ball != null) ball.PlaceAt(goalKickSpot);
             repoTarget = distributionTarget != null ? distributionTarget() : null;
+            State = Estado.ComBola;
+            stateTime = 0f;
+            repo = Reposicao.TiroDeMeta;
+            repoReleased = false;
+
+            if (retrieveLooseBall && ball != null)
+            {
+                forbidHands = false; // Bola fora de jogo: o goleiro busca com as mãos e deposita na pequena área!
+                Vector3 loose = SafeGoalKickLoosePos(ball.transform.position);
+                // Amortecimento suave da bola fora de campo para o goleiro buscá-la sem correr até a arquibancada
+                Vector3 curV = ball.IsHeld ? Vector3.zero : ball.Velocity;
+                if (Vector3.Distance(ball.transform.position, loose) > 0.6f || curV.magnitude > 4.5f)
+                {
+                    ball.PlaceAt(loose);
+                    ball.Deflect(new Vector3(curV.x, 0f, curV.z) * 0.22f, Vector3.zero);
+                }
+                float dLoose = Vector3.Distance(new Vector3(transform.position.x, 0f, transform.position.z), new Vector3(loose.x, 0f, loose.z));
+                if (dLoose > 8.5f)
+                {
+                    Vector3 fromDir = (new Vector3(transform.position.x, 0f, transform.position.z) - new Vector3(loose.x, 0f, loose.z));
+                    fromDir = fromDir.sqrMagnitude > 0.04f ? fromDir.normalized : -Out;
+                    Vector3 startNear = new Vector3(loose.x, 0f, loose.z) + fromDir * 5.8f;
+                    startNear.x = Mathf.Clamp(startNear.x, -Arena.FenceX + 1.2f, Arena.FenceX - 1.2f);
+                    startNear.z = Mathf.Clamp(startNear.z, -Arena.FenceZ + 1.2f, Arena.FenceZ - 1.2f);
+                    transform.position = startNear;
+                }
+                goalKickStage = EtapaTiroMeta.BuscandoBola;
+                goalKickStageTime = 0f;
+                goalKickBallGrabbed = false;
+                repoStart = Time.time;
+                repoAt = 99f;
+                if (anim != null) { anim.SetBool(MirrorHash, false); anim.CrossFadeInFixedTime("Locomocao", 0.12f); }
+                return;
+            }
+
+            FinishGoalKickPlacement();
+        }
+
+        void FinishGoalKickPlacement()
+        {
+            forbidHands = true; // Bola depositada no gramado: cobrança SEMPRE com os pés (Regra 16 IFAB)!
+            if (ball != null)
+            {
+                if (ball.IsHeld) ball.Release();
+                ball.PlaceAt(goalKickSpot);
+            }
             Vector3 d = FieldDirection();
-            Vector3 standPos = new Vector3(ballSpot.x, 0f, ballSpot.z) - d * 1.45f;
+            Vector3 standPos = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z) - d * 1.45f;
             standPos.x = Mathf.Clamp(standPos.x, -Arena.HalfLength - 1.5f, Arena.HalfLength + 1.5f);
             transform.position = standPos;
             transform.rotation = Quaternion.LookRotation(d);
             velocity = Vector3.zero;
-            State = Estado.ComBola;
-            stateTime = 0f;
-            repo = Reposicao.TiroDeMeta;
+            goalKickStage = EtapaTiroMeta.Pronto;
+            goalKickStageTime = 0f;
             repoStart = Time.time;
-            // Se for o goleiro do usuário, aguarda comando do jogador (ou cobra antes do limite de tempo); IA cobra em ~1.15s
-            repoAt = userTeamKeeper ? 6.2f : 1.15f;
+            repoAt = userTeamKeeper ? 6.2f : 0.95f;
             repoReleased = false;
-            if (anim != null) { anim.SetBool(MirrorHash, false); anim.CrossFadeInFixedTime("Locomocao", 0.1f); }
+            if (anim != null) { anim.SetBool(MirrorHash, false); anim.CrossFadeInFixedTime("Locomocao", 0.12f); }
         }
 
         string GoalKickAnimState()
@@ -1295,18 +1363,28 @@ namespace Craquez
         public bool RequestUserDistribution(Vector3 targetWorld, bool longKick)
         {
             if (State != Estado.ComBola || diving) return false;
-            repoTarget = targetWorld;
-            Vector3 look = targetWorld - transform.position; look.y = 0f;
-            if (look.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(look);
 
             if (repo == Reposicao.TiroDeMeta)
             {
                 if (repoReleased) return false;
+                // Se o goleiro ainda estiver buscando/levando a bola e o usuário apertar passe/chute, conclui o posicionamento na hora para não travar o ritmo!
+                if (goalKickStage != EtapaTiroMeta.Pronto)
+                {
+                    FinishGoalKickPlacement();
+                }
+                repoTarget = targetWorld;
+                Vector3 lookGk = targetWorld - transform.position; lookGk.y = 0f;
+                if (lookGk.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(lookGk);
                 repoStart = Time.time;
-                repoAt = 0.40f;
+                repoAt = 0.38f;
                 if (anim != null) anim.CrossFadeInFixedTime(GoalKickAnimState(), 0.08f);
                 return true;
             }
+
+            repoTarget = targetWorld;
+            Vector3 look = targetWorld - transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(look);
+
             if (repo == Reposicao.Nenhuma && ball != null && ball.IsHeld)
             {
                 repoStart = Time.time;
@@ -1356,6 +1434,48 @@ namespace Craquez
             return Mathf.Clamp(d.magnitude / flightTime * 1.05f, 6f, 30f);
         }
 
+        void HoldCarryBallInHands()
+        {
+            if (ball == null) return;
+            if (sockets != null)
+            {
+                sockets.UpdateSockets(0f);
+                if (sockets.GK_CatchSocket != null)
+                {
+                    ball.HoldAtSocket(sockets.GK_CatchSocket);
+                    return;
+                }
+            }
+            ball.Hold(transform, new Vector3(0f, 1.05f, 0.34f));
+        }
+
+        void MoveKeeperDuringGoalKickPrep(Vector3 targetWorld, float speed, float dt)
+        {
+            Vector3 cur = transform.position;
+            Vector3 to = new Vector3(targetWorld.x - cur.x, 0f, targetWorld.z - cur.z);
+            float dist = to.magnitude;
+            if (dist < 0.04f)
+            {
+                velocity = Vector3.zero;
+                return;
+            }
+            Vector3 dir = to / dist;
+            // Desvia lateralmente da trave/rede caso a linha reta passe por dentro do gol
+            float sgn = Mathf.Sign(side);
+            Vector3 next = cur + dir * Mathf.Min(speed * dt, dist);
+            if (next.x * sgn > Arena.HalfLength - 0.35f && Mathf.Abs(next.z) < Arena.GoalHalfWidth + 0.55f)
+            {
+                float zSide = Mathf.Sign(cur.z == 0f ? (targetWorld.z == 0f ? 1f : targetWorld.z) : cur.z);
+                dir = (new Vector3(-sgn * 0.25f, 0f, zSide)).normalized;
+                next = cur + dir * (speed * dt);
+            }
+            next.y = 0f;
+            velocity = (next - cur) / Mathf.Max(dt, 1e-4f);
+            transform.position = next;
+            if (dir.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), 460f * dt);
+        }
+
         void UpdateDistribution()
         {
             if (retrieveAt > 0f && Time.time >= retrieveAt && ball != null)
@@ -1383,9 +1503,96 @@ namespace Craquez
                 return;
             }
 
+            float dt = Time.deltaTime;
             float t = Time.time - repoStart;
             if (repo == Reposicao.TiroDeMeta)
             {
+                // Transição realista de bola parada: buscar a bola -> abaixar e pegar -> levar até a pequena área -> depositar no gramado -> recuar
+                if (goalKickStage != EtapaTiroMeta.Pronto)
+                {
+                    goalKickStageTime += dt;
+                    if (t > 5.4f)
+                    {
+                        FinishGoalKickPlacement();
+                        return;
+                    }
+                    if (goalKickStage == EtapaTiroMeta.BuscandoBola)
+                    {
+                        Vector3 loose = SafeGoalKickLoosePos(ball.transform.position);
+                        float dBall = Vector3.Distance(new Vector3(transform.position.x, 0f, transform.position.z), new Vector3(loose.x, 0f, loose.z));
+                        if (dBall <= 0.68f)
+                        {
+                            velocity = Vector3.zero;
+                            Vector3 faceB = new Vector3(loose.x - transform.position.x, 0f, loose.z - transform.position.z);
+                            if (faceB.sqrMagnitude > 0.005f) transform.rotation = Quaternion.LookRotation(faceB);
+                            goalKickStage = EtapaTiroMeta.PegandoBola;
+                            goalKickStageTime = 0f;
+                            goalKickBallGrabbed = false;
+                            if (anim != null)
+                            {
+                                string pickSt = anim.HasState(0, Animator.StringToHash("GK_PegarBola")) ? "GK_PegarBola" : "GK_PosicionarBola";
+                                anim.CrossFadeInFixedTime(pickSt, 0.08f);
+                            }
+                        }
+                        else
+                        {
+                            MoveKeeperDuringGoalKickPrep(loose, 4.4f, dt);
+                        }
+                        return;
+                    }
+                    if (goalKickStage == EtapaTiroMeta.PegandoBola)
+                    {
+                        velocity = Vector3.zero;
+                        if (!goalKickBallGrabbed && goalKickStageTime >= 0.24f)
+                        {
+                            goalKickBallGrabbed = true;
+                            HoldCarryBallInHands();
+                        }
+                        if (goalKickStageTime >= 0.52f)
+                        {
+                            if (!ball.IsHeld) HoldCarryBallInHands();
+                            goalKickStage = EtapaTiroMeta.LevandoBola;
+                            goalKickStageTime = 0f;
+                            if (anim != null) anim.CrossFadeInFixedTime("Locomocao", 0.12f);
+                        }
+                        return;
+                    }
+                    if (goalKickStage == EtapaTiroMeta.LevandoBola)
+                    {
+                        HoldCarryBallInHands();
+                        Vector3 placeStand = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z) - Out * 0.48f;
+                        float dSpot = Vector3.Distance(new Vector3(transform.position.x, 0f, transform.position.z), placeStand);
+                        if (dSpot <= 0.52f)
+                        {
+                            velocity = Vector3.zero;
+                            transform.rotation = Quaternion.LookRotation(Out);
+                            goalKickStage = EtapaTiroMeta.ColocandoBola;
+                            goalKickStageTime = 0f;
+                            if (anim != null && anim.HasState(0, Animator.StringToHash("GK_PosicionarBola")))
+                                anim.CrossFadeInFixedTime("GK_PosicionarBola", 0.08f);
+                        }
+                        else
+                        {
+                            MoveKeeperDuringGoalKickPrep(placeStand, 4.2f, dt);
+                        }
+                        return;
+                    }
+                    if (goalKickStage == EtapaTiroMeta.ColocandoBola)
+                    {
+                        velocity = Vector3.zero;
+                        if (goalKickStageTime >= 0.24f && ball.IsHeld)
+                        {
+                            ball.Release();
+                            ball.PlaceAt(goalKickSpot);
+                        }
+                        if (goalKickStageTime >= 0.48f)
+                        {
+                            FinishGoalKickPlacement();
+                        }
+                        return;
+                    }
+                }
+
                 forbidHands = true;
                 // Garante que a bola permaneça cravada no gramado na pequena área até o pé bater nela (nunca nas mãos!)
                 if (!repoReleased && (ball.IsHeld || Vector3.Distance(ball.transform.position, goalKickSpot) > 0.08f))

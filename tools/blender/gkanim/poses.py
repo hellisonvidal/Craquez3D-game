@@ -48,24 +48,49 @@ def merge(*ds):
     return out
 
 
-# ---- 1. Postura parada plantada de goleiro (GK_Parado: pés 100% imóveis, base atlética alerta, luvas prontas)
-IDLE_A = merge(legs(22, 38, 16, 8.5), arms(-56, 36, 58, -3, -6), spine(18, neck=8, head=8))
-IDLE_A_H = (0.0, -0.04, -0.065)
+# ---- 1. Postura alerta de goleiro (GK_Parado: pés firmes no chão, transferência rítmica de peso e luvas vivas)
+IDLE_A = merge(leg('Left', 25, 43, 18, 9.5), leg('Right', 21, 37, 15, 8.5),
+               arm('Left', -54, 38, 60, -3, -6), arm('Right', -58, 34, 56, -3, -6),
+               spine(19, side=-3, twist=-3, neck=8, head=8), {'Hips': [('F', -2.5)]})
+IDLE_A_H = (-0.025, -0.04, -0.072)
 
-IDLE_B = merge(legs(22, 38, 16, 8.5), arms(-54.5, 37.5, 60, -2, -6), spine(19.5, neck=8.8, head=8.5))
-IDLE_B_H = (0.0, -0.04, -0.065)
+IDLE_B = merge(leg('Left', 21, 37, 15, 8.5), leg('Right', 25, 43, 18, 9.5),
+               arm('Left', -58, 34, 56, -3, -6), arm('Right', -54, 38, 60, -3, -6),
+               spine(22, side=3, twist=3, neck=10, head=9), {'Hips': [('F', 2.5)]})
+IDLE_B_H = (0.025, -0.045, -0.088)
 
-# ---- 2. Postura pronta mais baixa em chute iminente (GK_Pronto)
-READY = merge(legs(34, 56, 22, 10), arms(-52, 42, 62, -4, -8), spine(26, neck=12, head=12))
-READY_H = (0.0, -0.06, -0.11)
-READY2 = merge(legs(36, 59, 23, 10), arms(-50, 44, 64, -4, -8), spine(27.5, neck=13, head=12))
-READY2_H = (0.0, -0.065, -0.12)
+IDLE_C = merge(legs(27, 46, 19, 9.5), arms(-51, 41, 63, -4, -7), spine(23.5, neck=10.5, head=9.5))
+IDLE_C_H = (0.0, -0.05, -0.098)
 
-# ---- 3. Deslocamento lateral (passada caranguejo no arco, sem cruzar pernas nem levantar braços em T)
-SHUF_A = merge(leg('Left', 30, 50, 20, 5), leg('Right', 30, 50, 20, 5), arms(-52, 40, 62, -4, -8), spine(24, neck=11, head=11))
-SHUF_A_H = (-0.04, -0.05, -0.10)
-SHUF_B = merge(leg('Left', 28, 46, 18, 16), leg('Right', 34, 56, 22, 18), arms(-48, 42, 58, -4, -8), spine(25, side=4, neck=11, head=11))
-SHUF_B_H = (0.06, -0.05, -0.12)
+# ---- 2. Postura pronta elástica em chute/bola próxima (GK_Pronto: split-step ativo de goleiro!)
+READY = merge(leg('Left', 36, 58, 23, 11), leg('Right', 32, 52, 21, 10),
+              arm('Left', -50, 44, 64, -4, -8), arm('Right', -54, 40, 60, -4, -8),
+              spine(26, side=-3.5, neck=12, head=12), {'Hips': [('F', -3)]})
+READY_H = (-0.03, -0.06, -0.115)
+
+READY_LOW = merge(legs(41, 66, 26, 11.5), arms(-46, 47, 67, -5, -10), spine(29, neck=14, head=13))
+READY_LOW_H = (0.0, -0.072, -0.145)
+
+READY2 = merge(leg('Left', 32, 52, 21, 10), leg('Right', 36, 58, 23, 11),
+               arm('Left', -54, 40, 60, -4, -8), arm('Right', -50, 44, 64, -4, -8),
+               spine(26, side=3.5, neck=12, head=12), {'Hips': [('F', 3)]})
+READY2_H = (0.03, -0.06, -0.115)
+
+# ---- 3. Deslocamento lateral amplo no arco (passada lateral viva de goleiro com elevação real do pé!)
+SHUF_A = merge(leg('Left', 28, 46, 18, 4), leg('Right', 32, 54, 20, 4),
+               arm('Left', -54, 38, 60, -3, -8), arm('Right', -50, 42, 62, -4, -8),
+               spine(24, side=-3, neck=11, head=11))
+SHUF_A_H = (-0.06, -0.05, -0.10)
+
+SHUF_MID = merge(leg('Left', 26, 44, 16, 14), leg('Right', 44, 76, 12, 24),
+                 arm('Left', -46, 44, 56, -4, -8), arm('Right', -44, 46, 58, -5, -8),
+                 spine(26, side=6, neck=12, head=11), {'Hips': [('F', 4)]})
+SHUF_MID_H = (0.03, -0.05, -0.085)
+
+SHUF_B = merge(leg('Left', 36, 62, 16, 20), leg('Right', 30, 50, 20, 16),
+               arm('Left', -48, 42, 58, -4, -8), arm('Right', -52, 40, 60, -4, -8),
+               spine(25, side=3, neck=11, head=11))
+SHUF_B_H = (0.09, -0.05, -0.125)
 
 # ---- 4. Caminhada alerta para frente (GK_Andar)
 W_L = merge(leg('Left', 32, 24, 8, 5), leg('Right', -10, 28, -14, 5),
@@ -239,4 +264,36 @@ TM_FINAL = merge(leg('Left', 12, 26, 4, 8), leg('Right', 66, 32, -8, -4, -10),
                  arm('Left', -54, -12, 56), arm('Right', -44, 40, 58),
                  spine(2, side=-10, twist=26, neck=4, head=0), {'Hips': [('F', -6), ('U', 22)]})
 TM_FINAL_H = (-0.04, 0.06, -0.04)
+
+# ---- 16. Pegar a bola no chão e depositar na pequena área (GK_PegarBola / GK_PosicionarBola)
+PB_CROUCH = merge(leg('Left', 64, 88, 22, 10), leg('Right', 44, 72, 18, 10),
+                  arm('Left', -36, 68, 22, -4, 12), arm('Right', -36, 68, 22, -4, 12),
+                  spine(46, neck=14, head=10))
+PB_CROUCH_H = (0.0, -0.06, -0.34)
+
+PB_GRAB = merge(leg('Left', 74, 100, 24, 11), leg('Right', 54, 86, 20, 11),
+                arm('Left', -42, 74, 16, -6, 16), arm('Right', -42, 74, 16, -6, 16),
+                spine(54, neck=16, head=12))
+PB_GRAB_H = (0.0, -0.08, -0.44)
+
+PB_CARRY = merge(leg('Left', 20, 34, 12, 8), leg('Right', 18, 32, 12, 8),
+                 arm('Left', -32, 52, 76, -3, 8), arm('Right', -32, 52, 76, -3, 8),
+                 spine(14, neck=6, head=4))
+PB_CARRY_H = (0.0, -0.03, -0.06)
+
+# ---- 17. Orientar a defesa / barreira (GK_Orientar) e Frustração após gol (GK_Frustracao)
+OR_A = merge(legs(22, 38, 16, 9), arm('Left', 28, 56, 18, 10, -4), arm('Right', -54, 34, 58, -3, -6),
+             spine(16, twist=-14, neck=6, head=6))
+OR_A_H = (-0.02, -0.04, -0.07)
+
+OR_B = merge(legs(24, 40, 17, 9), arm('Left', -52, 36, 58, -3, -6), arm('Right', 32, 58, 16, 12, -4),
+             spine(16, twist=14, neck=6, head=6))
+OR_B_H = (0.02, -0.04, -0.07)
+
+FR_DROP = merge(legs(44, 74, 24, 11), arms(28, 52, 98, 8, 12), spine(38, neck=18, head=16))
+FR_DROP_H = (0.0, -0.08, -0.22)
+
+FR_SHAKE = merge(legs(36, 60, 20, 10), arms(18, 48, 104, 6, 10), spine(32, twist=12, neck=16, head=14))
+FR_SHAKE_H = (0.0, -0.07, -0.18)
+
 
