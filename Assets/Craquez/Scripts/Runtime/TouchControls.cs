@@ -174,6 +174,11 @@ namespace Craquez
                     if (atk && b == btnLeft) return "COLOCADO";
                     if (!atk && b == btnLeft) return "CARRINHO";
                 }
+                // Em modo defesa, mostra ambos os rótulos no botão esquerdo para maior clareza
+                if (!atk && b == btnLeft && !b.held)
+                {
+                    return "BOTE\nCARRINHO";
+                }
                 return atk ? b.atkLabel : b.defLabel;
             }
             if (goalkeeperMode) return b.gkLabel;
@@ -469,6 +474,11 @@ namespace Craquez
                 string text = Label(b);
                 int keep = labelStyle.fontSize;
                 if (b == btnLeft && (!matchMode || atk)) labelStyle.fontSize = Mathf.RoundToInt(keep * 1.08f);
+
+                // Para botão esquerdo em defesa, usa fonte menor para caber duas linhas
+                bool isDefLeftBtn = matchMode && !atk && b == btnLeft && !b.held;
+                if (isDefLeftBtn) labelStyle.fontSize = Mathf.RoundToInt(keep * 0.85f);
+
                 UiKit.Text(new Rect(g.x - r * 1.45f, g.y - r, r * 2.9f, r * 2f), text, labelStyle, Color.white, Mathf.Max(1f, H * 0.0022f));
                 labelStyle.fontSize = keep;
 
@@ -477,10 +487,16 @@ namespace Craquez
                 {
                     string upHint = (!matchMode || atk) ? b.atkUpHint : b.defUpHint;
                     string downHint = (!matchMode || atk) ? b.atkDownHint : b.defDownHint;
+
+                    // Em modo defesa, destaca o carrinho com cor mais viva
+                    Color hintColor = new Color(1f, 1f, 1f, 0.85f);
+                    if (matchMode && !atk && b == btnLeft && !string.IsNullOrEmpty(downHint))
+                        hintColor = new Color(1f, 0.6f, 0.2f, 0.95f); // Laranja para carrinho
+
                     if (!string.IsNullOrEmpty(upHint))
                         UiKit.Text(new Rect(g.x - r * 1.5f, g.y - r * 1.34f, r * 3f, r * 0.36f), upHint, subStyle, new Color(1f, 1f, 1f, 0.78f), 1f);
                     if (!string.IsNullOrEmpty(downHint))
-                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y + r * 0.98f, r * 3f, r * 0.36f), downHint, subStyle, new Color(1f, 1f, 1f, 0.78f), 1f);
+                        UiKit.Text(new Rect(g.x - r * 1.5f, g.y + r * 0.98f, r * 3f, r * 0.36f), downHint, subStyle, hintColor, 1f);
                 }
             }
         }

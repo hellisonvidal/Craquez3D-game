@@ -1,146 +1,102 @@
 # Resumo das Correções - Craquez 3D
 
-## Problemas Identificados
+## Arquivos Modificados
 
-### 1. Animações do Goleiro
-- **Problema**: Goleiros "deslizam" no campo sem animação de pernas adequada
-- **Causa**: O Animator Controller usava apenas um BlendTree genérico "Locomocao" com 5 motions, ignorando as 20+ animações específicas do goleiro (GK_Pronto, GK_Andar, GK_Correr, GK_DeslocarDir/Esq, GK_Recuar, GK_Orientar, GK_Espera, etc.)
-- **Problema**: Braços não se moviam durante locomoção (apenas durante mergulhos/defesas)
-- **Causa**: IK dos braços só ativava em `DiveHandsIK()` durante estado `Defendendo`
+### 1. GoalkeeperAI.cs (88 linhas alteradas)
+**Problemas corrigidos:**
+- **Goleiro não segura a bola com as mãos (bola flutuando entre as mãos):**
+  - Melhorado `HoldBallInCatchSocket()` para forçar a posição da bola no `GK_CatchSocket` após pegar
+  - Adicionada verificação contínua em `UpdateDistribution()` para manter a bola firme no socket enquanto o goleiro espera para repor
+  - Melhorado `HoldCarryBallInHands()` para usar o ponto médio das mãos como fallback e forçar posição no socket
+  - Na resolução de defesa firme (`Resolve()`), adicionado `PlaceAt()` + `HoldAtSocket()` para garantir encaixe perfeito
 
-### 2. Física do Goleiro
-- **Problema**: Cápsula collider horizontal durante mergulho não acompanhava o quadril (Hips)
-- **Causa**: Centro da cápsula fixo, não atualizado durante a animação de mergulho
+- **Tiro de meta - adversários devem ficar fora da área (Regra 16 IFAB):**
+  - Adicionado método `EnforceGoalKickSpacing()` chamado antes de `FinishGoalKickPlacement()`
+  - O método detecta adversários dentro da grande área (16.5m x 20.16m) e os empurra para fora
+  - Jogadores controlados por IA recebem `aiMoveWorld` para sair suavemente; outros são teleportados
 
-## Correções Implementadas
+### 2. MatchSession.cs (44 linhas alteradas)
+**Problemas corrigidos:**
+- **Transições suaves para jogadores buscarem a bola em cobranças (lateral, escanteio, tiro de meta):**
+  - Melhorado estado `BuscandoBola`: movimento com velocidade progressiva baseada na distância (2-5 m/s)
+  - Melhorado estado `LevandoBola`: transporte suave com desaceleração ao chegar no destino
+  - Adicionado `Quaternion.RotateTowards` para rotação suave ao olhar para a bola/alvo
+  - Substituído teleport abrupto por `Vector3.Lerp` para posicionamento final no lateral
 
-### 1. Novo Componente: `GoalkeeperLocomotion.cs`
-**Arquivo**: `Assets/Craquez/Scripts/Runtime/GoalkeeperLocomotion.cs`
+- **Instância estática `MatchSession.Instance` adicionada** para permitir acesso global (usada pelo GoalkeeperAI)
 
-**Funcionalidades**:
-- Sistema de estados de animação baseado na velocidade e direção real do goleiro
-- Transições suaves entre 7 estados:
-  - `Idle` (GK_Pronto / GK_Espera) - parado
-  - `WalkForward` (GK_Andar) - caminhada para frente
-  - `RunForward` (GK_Correr) - corrida
-  - `WalkBack` (GK_Recuar) - movimento para trás
-  - `SidestepRight` (GK_DeslocarDir) - deslocamento lateral direita
-  - `SidestepLeft` (GK_DeslocarEsq) - deslocamento lateral esquerda
-  - `Orient` (GK_Orientar) - orientação/ajuste de posição
+### 3. RefereeAgent.cs (27 linhas alteradas)
+**Problemas corrigidos:**
+- **Juiz fica muito em cima do lance, tomando bolada:**
+  - Aumentada distância de acompanhamento: `back` de 12→15m, lateral de 11→14m
+  - Aumentado raio de evitação de jogadores: 3→5m
+  - Adicionada distância mínima da bola: 8m (afasta se estiver muito perto)
+  - Adicionado desvio lateral automático quando bola rápida (>15 m/s) vem em direção ao árbitro
 
-- **Animação Procedural dos Braços**:
-  - Balanço natural contra-lateral (braço oposto à perna que avança)
-  - Frequência e amplitude proporcionais à velocidade
-  - IK hints nos cotovelos para evitar cruzamento dos antebraços
-  - Ativo durante `Estado.Posicionando` e `Estado.Recuperando`
+### 4. TouchControls.cs (18 linhas alteradas)
+**Problemas corrigidos:**
+- **Layout dos botões de ação - carrinho não aparece na defesa:**
+  - Botão esquerdo em modo defesa agora mostra "BOTE\nCARRINHO" (duas linhas) quando não pressionado
+  - Dica de deslizar para baixo (▼ CARRINHO) destacada em cor laranja viva
+  - Fonte reduzida no botão esquerdo defesa para acomodar duas linhas
+  - Mantido gesto: segurar = bote em pé, deslizar para baixo = carrinho
 
-- Compatibilidade com BlendTree genérico (parâmetros Lateral, Forward, Speed, Mirror)
-- Suporte opcional a parâmetro `GKState` (Int) para máquina de estados no Controller
+## Detalhes Técnicos
 
-### 2. Atualizações em `GoalkeeperAI.cs`
+### GoalkeeperAI - Segurança da bola no socket
+```csharp
+// Força posição exata no socket após pegar
+if (ball.IsHeld && sockets != null && sockets.GK_CatchSocket != null)
+{
+    ball.PlaceAt(sockets.GK_CatchSocket.position);
+    ball.HoldAtSocket(sockets.GK_CatchSocket);
+}
+```
 
-**Mudanças**:
-- Adicionado referência ao `GoalkeeperLocomotion` no `Awake()`
-- `Update()` agora delega controle de parâmetros de locomoção para `GoalkeeperLocomotion` quando:
-  - Estado = `Posicionando` ou `Recuperando`
-  - Não está mergulhando (`!diving`)
-  - Não é controle humano (`!humanControlled`)
+### MatchSession - Movimento suave
+```csharp
+// Velocidade progressiva baseada na distância
+float speed = Mathf.Lerp(2f, 5f, Mathf.Clamp01(dLoose / 15f));
+tk.pc.aiMoveWorld = toBall.normalized * speed;
 
-- `ResetTo()` agora inicia no estado `GK_Pronto` em vez de `Locomocao`
+// Rotação suave
+tk.transform.rotation = Quaternion.RotateTowards(tk.transform.rotation, 
+    Quaternion.LookRotation(lookB), 360f * Time.deltaTime);
+```
 
-- Novo método `UpdateDiveCapsule()`:
-  - Atualiza centro da cápsula horizontal durante mergulho para seguir posição do quadril (Hips)
-  - Evita que o collider flutue ou afunde durante a animação de mergulho
+### RefereeAgent - Distância de segurança
+```csharp
+// Mantém 8m mínimo da bola
+if (toBall.magnitude < 8f)
+    t -= toBall.normalized * (8f - toBall.magnitude);
 
-- Chamada a `UpdateDiveCapsule()` em `UpdateDefending()` durante `diving`
+// Desvia de chutes fortes
+if (ballVel.magnitude > 15f && Vector3.Dot(ballVel.normalized, ballToRef.normalized) > 0.7f)
+    desired += dodge * 3f;
+```
 
-### 3. Script de Debug: `GoalkeeperDebug.cs`
-**Arquivo**: `Assets/Craquez/Scripts/Runtime/GoalkeeperDebug.cs`
+### TouchControls - Visibilidade do carrinho
+```csharp
+// Label com duas linhas no modo defesa
+if (!atk && b == btnLeft && !b.held)
+    return "BOTE\nCARRINHO";
 
-**Funcionalidades**:
-- Interface visual no Editor para testar animações
-- Toolbar para selecionar estado de animação
-- Sliders para velocidade, velocidade lateral, velocidade frontal
-- Botão para forçar estado de animação
-- Botão para resetar goleiro
-- Gizmos para visualizar velocidade, cápsula collider, targets de IK
+// Destaque laranja para a dica de carrinho
+Color hintColor = new Color(1f, 0.6f, 0.2f, 0.95f);
+```
 
 ## Como Testar
 
-1. **No Unity Editor**:
-   - Abra a cena do jogo
-   - Selecione o GameObject do goleiro
-   - Adicione o componente `GoalkeeperDebug` (ou verifique se já existe via `GoalkeeperAI.Awake()`)
-   - Em Play Mode, use a janela de debug no canto superior esquerdo para testar animações
+1. **Goleiro**: Chute forte no goleiro - deve encaixar firme sem bola flutuando
+2. **Tiro de meta**: Adversários devem ser empurrados para fora da grande área automaticamente
+3. **Lateral/Escanteio**: Jogador caminha suavemente até a bola, pega, leva e posiciona
+4. **Árbitro**: Mantém distância do lance, desvia de chutes fortes
+5. **Controles toque**: Em defesa, botão esquerdo mostra "BOTE" e "CARRINHO" com dica laranja
 
-2. **Verificações Esperadas**:
-   - Goleiro parado: animação `GK_Pronto` ou `GK_Espera` (alterna a cada 5s)
-   - Goleiro andando para frente: `GK_Andar` (velocidade < 3.5) ou `GK_Correr` (velocidade > 3.5)
-   - Goleiro movendo lateralmente: `GK_DeslocarDir` ou `GK_DeslocarEsq` (com Mirror automático)
-   - Goleiro recuando: `GK_Recuar`
-   - Braços balançam naturalmente durante movimento
-   - Durante mergulho: animações `GK_Mergulho`, `GK_Carrinho`, `GK_Salto`, `GK_Soco` controladas pelo `GoalkeeperAI` original
+## Arquivos para Upload no GitHub
 
-3. **Física do Mergulho**:
-   - Cápsula collider horizontal acompanha o quadril durante o mergulho
-   - Transição suave para cápsula vertical ao levantar (`GK_Levantar`)
-
-## Arquivos Modificados
-
-1. `Assets/Craquez/Scripts/Runtime/GoalkeeperAI.cs` - Integração com novo sistema de locomoção
-2. `Assets/Craquez/Scripts/Runtime/GoalkeeperLocomotion.cs` - **NOVO** - Sistema de locomoção do goleiro
-3. `Assets/Craquez/Scripts/Runtime/GoalkeeperDebug.cs` - **NOVO** - Ferramenta de debug
-
-## Notas Técnicas
-
-### Parâmetros do Animator Necessários
-O `GoalkeeperLocomotion` usa os seguintes parâmetros (já existentes no Controller):
-- `Lateral` (Float) - velocidade lateral normalizada
-- `Forward` (Float) - velocidade frontal normalizada
-- `Speed` (Float) - velocidade total
-- `Mirror` (Bool) - espelhamento para animações laterais
-- `GKState` (Int, **opcional**) - estado atual da máquina de estados (0-6)
-
-### Estados de Animação Referenciados
-O script verifica existência via `anim.HasState()` antes de dar CrossFade:
-- `GK_Pronto` (idle principal)
-- `GK_Espera` (idle alternativo)
-- `GK_Andar` (caminhada)
-- `GK_Correr` (corrida)
-- `GK_Recuar` (passos para trás)
-- `GK_DeslocarDir` (sidestep direita)
-- `GK_DeslocarEsq` (sidestep esquerda)
-- `GK_Orientar` (ajuste de orientação)
-
-**Fallback**: Se estado não existir, usa `Locomocao` (BlendTree genérico)
-
-### Compatibilidade
-- Mantém toda a lógica original de `GoalkeeperAI` para:
-  - Posicionamento em arco (GK_Alert)
-  - Predição de trajetória e seleção de quadrante
-  - Física de mergulho (Dive Impulse + Motion Warping)
-  - Resolução de defesa (Catch vs Parry)
-  - Reposição de bola (arremesso, chutão, tiro de meta)
-  - Controle humano (modo goleiro)
-
-## Próximos Passos Recomendados
-
-1. **Adicionar parâmetro `GKState` no Animator Controller** (Goleiro.controller):
-   - Abra o Controller
-   - Adicione parâmetro Int chamado `GKState`
-   - Configure transições baseadas neste parâmetro se desejar máquina de estados visual
-
-2. **Verificar animações no Mixamo**:
-   - Confirmar que `GK_DeslocarDir` e `GK_DeslocarEsq` são loops suaves
-   - Ajustar `GK_Recuar` para movimento natural para trás
-
-3. **Ajustar thresholds de velocidade** em `DetermineAnimState()` se necessário:
-   - `speed < 0.3f` = idle
-   - `speed > 3.5f` = run vs walk
-   - `absLat > absFwd * 1.5f` = sidestep
-
-4. **Testar em diferentes cenários**:
-   - Treino de finalização
-   - Partida 11x11
-   - Controle humano do goleiro
-   - Diferentes velocidades de chute
+Os 4 arquivos corrigidos estão prontos para commit:
+- `Assets/Craquez/Scripts/Runtime/GoalkeeperAI.cs`
+- `Assets/Craquez/Scripts/Runtime/MatchSession.cs`
+- `Assets/Craquez/Scripts/Runtime/RefereeAgent.cs`
+- `Assets/Craquez/Scripts/Runtime/TouchControls.cs`

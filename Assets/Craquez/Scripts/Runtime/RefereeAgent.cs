@@ -119,6 +119,21 @@ namespace Craquez
             Vector3 desired = (!settled && dist > 0.55f) ? to / dist * Mathf.Min(max, dist * 1.4f) : Vector3.zero;
             bool gesturing = Time.time < gestureUntil;
             if (gesturing) desired = Vector3.zero;
+
+            // Evita bola vindo em direção ao árbitro
+            if (!gesturing && match.BallVel.magnitude > 15f)
+            {
+                Vector3 ballToRef = transform.position - match.BallPos; ballToRef.y = 0f;
+                Vector3 ballVel = match.BallVel; ballVel.y = 0f;
+                if (Vector3.Dot(ballVel.normalized, ballToRef.normalized) > 0.7f && ballToRef.magnitude < 10f)
+                {
+                    // Bola vindo em direção ao árbitro - desvia lateralmente
+                    Vector3 dodge = Vector3.Cross(Vector3.up, ballVel.normalized);
+                    if (Vector3.Dot(dodge, target - transform.position) < 0) dodge = -dodge;
+                    desired += dodge * 3f;
+                }
+            }
+
             float accel = desired.magnitude > velocity.magnitude ? 8f : 12f;
             velocity = Vector3.MoveTowards(velocity, desired, accel * dt);
             if (desired.sqrMagnitude < 1e-4f && velocity.sqrMagnitude < 0.008f) velocity = Vector3.zero;
@@ -150,16 +165,22 @@ namespace Craquez
                 b = match.Restart.spot;
             // sistema diagonal: fica atrás e ao lado do lance, do lado oposto ao assistente daquela metade
             if (Mathf.Abs(b.x) > 6f) diagonalSide = Mathf.Sign(b.x);
-            float back = 12f;
-            Vector3 t = b + new Vector3(-diagonalSide * back * 0.6f, 0f, diagonalSide * 11f);
+            float back = 15f; // Aumentado de 12 para 15 para manter mais distância
+            Vector3 t = b + new Vector3(-diagonalSide * back * 0.6f, 0f, diagonalSide * 14f); // Aumentado lateral de 11 para 14
             // não fica na linha da bola com o gol nem em cima de jogadores
             if (match.Times != null)
                 foreach (var m in match.All)
                 {
                     if (m == null || m.expulso) continue;
                     Vector3 d = t - m.Pos; d.y = 0f;
-                    if (d.magnitude < 3f && d.sqrMagnitude > 1e-3f) t += d.normalized * (3f - d.magnitude);
+                    if (d.magnitude < 5f && d.sqrMagnitude > 1e-3f) t += d.normalized * (5f - d.magnitude); // Aumentado raio de evitação de 3 para 5
                 }
+            // Mantém distância mínima da bola (não fica em cima do lance)
+            Vector3 toBall = b - t; toBall.y = 0f;
+            if (toBall.magnitude < 8f)
+            {
+                t -= toBall.normalized * (8f - toBall.magnitude);
+            }
             t.x = Mathf.Clamp(t.x, -Arena.HalfLength + 4f, Arena.HalfLength - 4f);
             t.z = Mathf.Clamp(t.z, -Arena.HalfWidth + 3f, Arena.HalfWidth - 3f);
             return t;

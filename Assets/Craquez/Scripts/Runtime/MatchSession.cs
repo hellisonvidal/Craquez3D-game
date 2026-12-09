@@ -121,6 +121,8 @@ namespace Craquez
         TimeInfo offsideTeam;
         float offsideStamp;
         bool restartKickExempt;
+        public static MatchSession Instance { get; private set; }
+
         readonly Dictionary<MatchPlayer, float> controlCooldown = new Dictionary<MatchPlayer, float>();
         readonly Dictionary<MatchPlayer, Vector3> prevVel = new Dictionary<MatchPlayer, Vector3>();
         float headerCooldown;
@@ -148,7 +150,16 @@ namespace Craquez
 
         // ============================================================ montagem
 
-        void Awake() { ui = new Ui(); }
+        void Awake()
+        {
+            Instance = this;
+            ui = new Ui();
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
 
         /// <summary>Começa uma partida. userTeamIndex: 0 = Craquez FC, 1 = Atlético Celeste.</summary>
         public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade)
@@ -2186,12 +2197,21 @@ namespace Craquez
                     if (ball != null && !ball.IsHeld)
                         r.loosePos = ClampLooseBallOutPos(ball.transform.position);
                     float dLoose = Flat(tk.Pos - r.loosePos).magnitude;
-                    if (dLoose <= 0.68f)
+
+                    // Suaviza o movimento de aproximação da bola
+                    if (dLoose > 0.68f)
+                    {
+                        Vector3 toBall = Flat(r.loosePos - tk.Pos);
+                        float speed = Mathf.Lerp(2f, 5f, Mathf.Clamp01(dLoose / 15f));
+                        tk.pc.aiMoveWorld = toBall.normalized * speed;
+                        tk.pc.aiSprint = dLoose > 5f;
+                    }
+                    else
                     {
                         tk.pc.aiMoveWorld = Vector3.zero;
                         tk.pc.aiSprint = false;
                         Vector3 lookB = Flat(r.loosePos - tk.Pos);
-                        if (lookB.sqrMagnitude > 0.004f) tk.transform.rotation = Quaternion.LookRotation(lookB);
+                        if (lookB.sqrMagnitude > 0.004f) tk.transform.rotation = Quaternion.RotateTowards(tk.transform.rotation, Quaternion.LookRotation(lookB), 360f * Time.deltaTime);
                         r.etapa = EtapaReinicio.PegandoBola;
                         r.stageStart = Time.time;
                         r.ballGrabbed = false;
@@ -2224,15 +2244,25 @@ namespace Craquez
                         ? Flat(r.spot) - Flat(r.aim - r.spot).normalized * 0.42f
                         : TakerStand(r);
                     float dCarry = Flat(tk.Pos - carryTarget).magnitude;
-                    if (dCarry <= 0.60f)
+
+                    // Suaviza o transporte da bola
+                    if (dCarry > 0.60f)
+                    {
+                        Vector3 toTarget = Flat(carryTarget - tk.Pos);
+                        float speed = Mathf.Lerp(1.5f, 4f, Mathf.Clamp01(dCarry / 10f));
+                        tk.pc.aiMoveWorld = toTarget.normalized * speed;
+                        tk.pc.aiSprint = dCarry > 4f;
+                    }
+                    else
                     {
                         tk.pc.aiMoveWorld = Vector3.zero;
                         tk.pc.aiSprint = false;
                         if (r.tipo == TipoReinicio.Lateral)
                         {
                             Vector3 standLat = TakerStand(r);
-                            tk.transform.position = standLat;
-                            tk.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, -Mathf.Sign(r.spot.z)));
+                            // Transição suave para a posição final
+                            tk.transform.position = Vector3.Lerp(tk.transform.position, standLat, Time.deltaTime * 8f);
+                            tk.transform.rotation = Quaternion.RotateTowards(tk.transform.rotation, Quaternion.LookRotation(new Vector3(0f, 0f, -Mathf.Sign(r.spot.z))), 360f * Time.deltaTime);
                             HoldLateralBallInHands(tk);
                             r.etapa = EtapaReinicio.Pronto;
                             r.stageStart = Time.time;
@@ -2244,7 +2274,7 @@ namespace Craquez
                         {
                             // Escanteio: abaixa e deposita a bola com as mãos no quarto de círculo!
                             Vector3 faceSpot = Flat(r.spot - tk.Pos);
-                            if (faceSpot.sqrMagnitude > 0.004f) tk.transform.rotation = Quaternion.LookRotation(faceSpot);
+                            if (faceSpot.sqrMagnitude > 0.004f) tk.transform.rotation = Quaternion.RotateTowards(tk.transform.rotation, Quaternion.LookRotation(faceSpot), 360f * Time.deltaTime);
                             r.etapa = EtapaReinicio.ColocandoBola;
                             r.stageStart = Time.time;
                             tk.pc.Play("ColocarBola", 0.08f);

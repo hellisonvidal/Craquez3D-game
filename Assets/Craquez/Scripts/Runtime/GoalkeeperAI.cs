@@ -1197,6 +1197,13 @@ namespace Craquez
                 // --- DEFESA FIRME (Catch no GK_CatchSocket)
                 HoldBallInCatchSocket();
 
+                // Force ball position to catch socket to prevent floating
+                if (ball != null && ball.IsHeld && sockets != null && sockets.GK_CatchSocket != null)
+                {
+                    ball.PlaceAt(sockets.GK_CatchSocket.position);
+                    ball.HoldAtSocket(sockets.GK_CatchSocket);
+                }
+
                 // Particle & Audio: Catch save
                 if (ParticleEffectsManager.Instance != null)
                 {
@@ -1267,16 +1274,26 @@ namespace Craquez
                 sockets.UpdateSockets(0f);
                 if (sockets.GK_CatchSocket != null)
                 {
+                    // Ensure ball is firmly held at the catch socket with proper local offset
                     ball.HoldAtSocket(sockets.GK_CatchSocket);
+                    // Force ball position to match socket exactly to prevent floating
+                    if (!ball.IsHeld || Vector3.Distance(ball.transform.position, sockets.GK_CatchSocket.position) > 0.05f)
+                    {
+                        ball.PlaceAt(sockets.GK_CatchSocket.position);
+                        ball.HoldAtSocket(sockets.GK_CatchSocket);
+                    }
                 }
                 else
                 {
-                    ball.Hold(transform, new Vector3(0f, diving ? Mathf.Max(0.45f, diveHeight + 0.45f) : 1.15f, 0.38f));
+                    // Fallback: hold at hand midpoint with proper height
+                    Vector3 holdPos = transform.position + transform.forward * 0.35f + Vector3.up * (diving ? Mathf.Max(0.5f, diveHeight + 0.5f) : 1.2f);
+                    ball.Hold(transform, transform.InverseTransformPoint(holdPos));
                 }
             }
             else
             {
-                ball.Hold(transform, new Vector3(0f, diving ? Mathf.Max(0.45f, diveHeight + 0.45f) : 1.15f, 0.38f));
+                Vector3 holdPos = transform.position + transform.forward * 0.35f + Vector3.up * (diving ? Mathf.Max(0.5f, diveHeight + 0.5f) : 1.2f);
+                ball.Hold(transform, transform.InverseTransformPoint(holdPos));
             }
             State = Estado.ComBola;
             stateTime = 0f;
@@ -1388,7 +1405,57 @@ namespace Craquez
                 return;
             }
 
+            // Ensure opponents are outside penalty area before placing ball (Regra 16 IFAB)
+            EnforceGoalKickSpacing();
+
             FinishGoalKickPlacement();
+        }
+
+        /// <summary>
+        /// Regra 16 IFAB: adversários devem ficar fora da grande área até a bola estar em jogo no tiro de meta.
+        /// </summary>
+        void EnforceGoalKickSpacing()
+        {
+            if (MatchSession.Instance == null) return;
+
+            float sgn = Mathf.Sign(side);
+            // Penalty area bounds (per FIFA: 16.5m from goal line, 40.32m wide)
+            float penaltyAreaDepth = 16.5f;
+            float penaltyAreaWidth = 20.16f;
+            Vector3 goalCenter = new Vector3(sgn * Arena.HalfLength, 0f, 0f);
+
+            var match = MatchSession.Instance;
+            foreach (var m in match.All)
+            {
+                if (m == null || !m.Disponivel || m.time == null) continue;
+                // Check if this is an opponent of the goalkeeper's team
+                // The goalkeeper's team defends the goal at -side * Arena.HalfLength
+                // Opponent team attacks in direction side
+                if (m.time.attackDir * sgn > 0) // opponent team attacks this goal
+                {
+                    Vector3 pos = m.Pos;
+                    float depthFromGoal = Mathf.Abs(pos.x - goalCenter.x);
+                    float widthFromCenter = Mathf.Abs(pos.z);
+
+                    if (depthFromGoal < penaltyAreaDepth && widthFromCenter < penaltyAreaWidth)
+                    {
+                        // Push opponent outside penalty area
+                        float minDepth = penaltyAreaDepth + 1f; // add some buffer
+                        float targetX = goalCenter.x + sgn * minDepth;
+                        float targetZ = Mathf.Clamp(pos.z, -penaltyAreaWidth - 1f, penaltyAreaWidth + 1f);
+
+                        Vector3 targetPos = new Vector3(targetX, 0f, targetZ);
+                        if (m.pc != null && m.pc.aiControlled)
+                        {
+                            m.pc.aiMoveWorld = (targetPos - m.Pos).normalized * 4f;
+                        }
+                        else
+                        {
+                            m.transform.position = targetPos;
+                        }
+                    }
+                }
+            }
         }
 
         void FinishGoalKickPlacement()
@@ -1501,9 +1568,20 @@ namespace Craquez
                 sockets.UpdateSockets(0f);
                 if (sockets.GK_CatchSocket != null)
                 {
+                    // Ensure ball is firmly held at the catch socket while carrying
                     ball.HoldAtSocket(sockets.GK_CatchSocket);
+                    if (!ball.IsHeld || Vector3.Distance(ball.transform.position, sockets.GK_CatchSocket.position) > 0.05f)
+                    {
+                        ball.PlaceAt(sockets.GK_CatchSocket.position);
+                        ball.HoldAtSocket(sockets.GK_CatchSocket);
+                    }
                     return;
                 }
+                // Fallback to hand midpoint if no catch socket
+                Vector3 midHands = (sockets.LeftPalmCenter + sockets.RightPalmCenter) * 0.5f;
+                Vector3 localOff = transform.InverseTransformPoint(midHands);
+                ball.Hold(transform, localOff);
+                return;
             }
             ball.Hold(transform, new Vector3(0f, 1.05f, 0.34f));
         }
@@ -1557,6 +1635,12 @@ namespace Craquez
                 if (userTeamKeeper && !diving && userAimDir.sqrMagnitude > 0.04f)
                 {
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(userAimDir), 360f * Time.deltaTime);
+                }
+                // Ensure ball stays firmly in hands while waiting
+                if (ball.IsHeld && sockets != null && sockets.GK_CatchSocket != null)
+                {
+                    ball.PlaceAt(sockets.GK_CatchSocket.position);
+                    ball.HoldAtSocket(sockets.GK_CatchSocket);
                 }
                 if (ball.IsHeld && stateTime > wait) BeginDistribution();
                 return;
