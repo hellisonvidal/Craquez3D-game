@@ -474,16 +474,16 @@ namespace Craquez.EditorTools
             return null;
         }
 
-        /// <summary>Clipe da Universal Animation Library (Quaternius, CC0) pelo nome do take.</summary>
-        static AnimationClip QClip(string file, string take)
+        /// <summary>Clipe nativo do Jogador/Jogadas (tools/blender/jogadoranim/build.py).</summary>
+        static AnimationClip JClip(string name)
         {
-            string path = Root + "/Animations/Quaternius/" + file + ".fbx";
+            string path = Root + "/Animations/Jogador/Jogadas/" + name + ".fbx";
             foreach (var o in AssetDatabase.LoadAllAssetRepresentationsAtPath(path))
             {
                 var c = o as AnimationClip;
-                if (c != null && !c.name.StartsWith("__preview__") && CraquezImportSettings.TakeName(c.name) == take) return c;
+                if (c != null && !c.name.StartsWith("__preview__")) return c;
             }
-            Debug.LogWarning("[Craquez 3D] Clipe da Quaternius não encontrado: " + file + "/" + take);
+            Debug.LogWarning("[Craquez 3D] Clipe nativo não encontrado: Jogador/Jogadas/" + name);
             return null;
         }
 
@@ -647,8 +647,7 @@ namespace Craquez.EditorTools
             ac.AddParameter("Angle", AnimatorControllerParameterType.Float);
             var sm = ac.layers[0].stateMachine;
 
-            var idle = Clip("Jogador/Jogadas", "Parado");
-            if (idle == null) idle = QClip("UAL1", "Idle_Loop") ?? Clip("Jogador", "Idle");
+            var idle = Clip("Jogador/Jogadas", "Parado") ?? Clip("Jogador", "Idle");
             var walk = Clip("Jogador", "Andar");
             var jog = Clip("Jogador", "Trote");
             var run = Clip("Jogador", "Correr");
@@ -666,9 +665,9 @@ namespace Craquez.EditorTools
             // sprint: arrancada nativa do Meshy (ou a corrida acelerada, se faltar)
             var sprint = Clip("Jogador", "Disparada");
             bt.AddChild(sprint != null ? sprint : run, 10.2f);
-            // corrida de velocidade máxima: Sprint_Loop da Quaternius (passada longa, pés sem deslizar acima de ~7 m/s)
-            var sprintQ = QClip("UAL1", "Sprint_Loop");
-            if (sprintQ != null) bt.AddChild(sprintQ, 12f);
+            // corrida de velocidade máxima: Disparada nativa (passada longa, pés sem deslizar acima de ~7 m/s)
+            var sprint = Clip("Jogador", "Disparada");
+            if (sprint != null) bt.AddChild(sprint, 12f);
             var ch = bt.children;
             ch[3].timeScale = 1.18f;
             ch[4].timeScale = sprint != null ? 1.30f : 10.2f / sRun;
@@ -695,27 +694,49 @@ namespace Craquez.EditorTools
                 AddClipState(sm, n, clipJ, finta ? 1.3f : (n == "Arrancada" ? 1.1f : 1.2f), loco, n == "Arrancada" ? 0.8f : 0.88f, 0.15f);
             }
 
-            // quedas, contusões e levantar de futebol (nativos em Jogador/Jogadas + complementos Quaternius CC0)
-            var levantarClip = Clip("Jogador/Jogadas", "Levantar") ?? QClip("UAL2", "LayToIdle");
-            var quedaClip = Clip("Jogador/Jogadas", "Queda") ?? QClip("UAL1", "Death01");
-            var quedaCostasClip = Clip("Jogador/Jogadas", "QuedaCostas") ?? quedaClip;
-            var caidoDorClip = Clip("Jogador/Jogadas", "CaidoDor") ?? QClip("UAL1", "Crouch_Idle_Loop");
+            // quedas, contusões e levantar de futebol (nativos em Jogador/Jogadas)
+            var levantarClip = Clip("Jogador/Jogadas", "Levantar");
+            var quedaClip = Clip("Jogador/Jogadas", "Queda");
+            var quedaCostasClip = Clip("Jogador/Jogadas", "QuedaCostas");
+            var caidoDorClip = Clip("Jogador/Jogadas", "CaidoDor");
             var levantar = AddClipState(sm, "Levantar", levantarClip, 1.15f, loco, 0.92f, 0.2f);
             AddClipState(sm, "Queda", quedaClip, 1.1f, null, 0f, 0f);                                  // fica no gramado até o código levantar
             AddClipState(sm, "QuedaCostas", quedaCostasClip, 1.1f, null, 0f, 0f);
-            AddClipState(sm, "Atingido", QClip("UAL1", "Hit_Chest"), 1.2f, loco, 0.8f, 0.18f);
-            AddClipState(sm, "AtingidoCabeca", QClip("UAL1", "Hit_Head"), 1.2f, loco, 0.8f, 0.18f);
-            AddClipState(sm, "Empurrado", QClip("UAL2", "Idle_Shield_Break") ?? QClip("UAL1", "Hit_Chest"), 1.2f, loco, 0.85f, 0.2f);
-            AddClipState(sm, "Lateral", Clip("Jogador/Jogadas", "Lateral") ?? QClip("UAL2", "OverhandThrow"), 1.08f, loco, 0.92f, 0.18f);
-            AddClipState(sm, "PegarBola", Clip("Jogador/Jogadas", "PegarBola") ?? QClip("UAL1", "Interact"), 1.05f, loco, 0.94f, 0.18f);
-            AddClipState(sm, "ColocarBola", Clip("Jogador/Jogadas", "ColocarBola") ?? QClip("UAL1", "Interact"), 1.05f, loco, 0.94f, 0.18f);
-            AddClipState(sm, "Comemorar", QClip("UAL1", "Dance_Loop"), 1f, null, 0f, 0f);
-            AddClipState(sm, "ComemorarSim", QClip("UAL2", "Yes"), 1f, loco, 0.95f, 0.25f);
-            AddClipState(sm, "Reclamar", QClip("UAL2", "Idle_No_Loop"), 1f, loco, 1.6f, 0.25f);
+            // Atingido/AtingidoCabeca/Empurrado: usar animações nativas se existirem, senão pular
+            var atingidoClip = JClip("Hit_Chest");
+            var atingidoCabecaClip = JClip("Hit_Head");
+            var empurradoClip = JClip("Idle_Shield_Break") ?? JClip("Hit_Chest");
+            if (atingidoClip != null) AddClipState(sm, "Atingido", atingidoClip, 1.2f, loco, 0.8f, 0.18f);
+            if (atingidoCabecaClip != null) AddClipState(sm, "AtingidoCabeca", atingidoCabecaClip, 1.2f, loco, 0.8f, 0.18f);
+            if (empurradoClip != null) AddClipState(sm, "Empurrado", empurradoClip, 1.2f, loco, 0.85f, 0.2f);
+            var lateralClip = Clip("Jogador/Jogadas", "Lateral");
+            var pegarBolaClip = Clip("Jogador/Jogadas", "PegarBola");
+            var colocarBolaClip = Clip("Jogador/Jogadas", "ColocarBola");
+            if (lateralClip != null) AddClipState(sm, "Lateral", lateralClip, 1.08f, loco, 0.92f, 0.18f);
+            if (pegarBolaClip != null) AddClipState(sm, "PegarBola", pegarBolaClip, 1.05f, loco, 0.94f, 0.18f);
+            if (colocarBolaClip != null) AddClipState(sm, "ColocarBola", colocarBolaClip, 1.05f, loco, 0.94f, 0.18f);
+            // Comemorações e reclamações: usar animações nativas se existirem
+            var comemorarClip = JClip("Dance_Loop");
+            var comemorarSimClip = JClip("Yes");
+            var reclamarClip = JClip("Idle_No_Loop");
+            if (comemorarClip != null) AddClipState(sm, "Comemorar", comemorarClip, 1f, null, 0f, 0f);
+            if (comemorarSimClip != null) AddClipState(sm, "ComemorarSim", comemorarSimClip, 1f, loco, 0.95f, 0.25f);
+            if (reclamarClip != null) AddClipState(sm, "Reclamar", reclamarClip, 1f, loco, 1.6f, 0.25f);
             AddClipState(sm, "CaidoDor", caidoDorClip, 0.85f, null, 0f, 0f);                           // sentado no gramado segurando a canela
-            var deslize = AddClipState(sm, "CarrinhoInicio", QClip("UAL2", "Slide_Start"), 1.2f, null, 0f, 0f);
-            var deslizeLoop = AddClipState(sm, "CarrinhoDeslize", QClip("UAL2", "Slide_Loop"), 1f, null, 0f, 0f);
-            var deslizeFim = AddClipState(sm, "CarrinhoFim", QClip("UAL2", "Slide_Exit"), 1.2f, loco, 0.9f, 0.2f);
+            // Carrinho: usar animação nativa única (não quebrada em 3 partes)
+            var carrinhoClip = Clip("Jogador/Jogadas", "Carrinho") ?? Clip("Jogador", "Carrinho");
+            if (carrinhoClip != null)
+            {
+                var carrinho = AddClipState(sm, "Carrinho", carrinhoClip, 1.2f, loco, 0.9f, 0.2f);
+                // Transição direta para levantamento se existir
+                if (levantar != null)
+                {
+                    var tCarrinho = carrinho.AddTransition(levantar);
+                    tCarrinho.hasExitTime = true;
+                    tCarrinho.exitTime = 0.95f;
+                    tCarrinho.duration = 0.2f;
+                }
+            }
             if (deslize != null && deslizeLoop != null)
             {
                 var a = deslize.AddTransition(deslizeLoop); a.hasExitTime = true; a.exitTime = 0.95f; a.duration = 0.05f;
@@ -737,20 +758,26 @@ namespace Craquez.EditorTools
             bt.blendType = BlendTreeType.Simple1D;
             bt.blendParameter = "Speed";
             bt.useAutomaticThresholds = false;
-            var idle = Clip("Jogador/Jogadas", "Parado") ?? QClip("UAL1", "Idle_Loop") ?? Clip("Jogador", "Idle");
-            var walk = QClip("UAL1", "Walk_Loop");
-            var jog = QClip("UAL1", "Jog_Fwd_Loop");
-            var sprint = QClip("UAL1", "Sprint_Loop");
+            var idle = Clip("Jogador/Jogadas", "Parado") ?? Clip("Jogador", "Idle");
+            var walk = Clip("Jogador", "Andar");
+            var jog = Clip("Jogador", "Trote");
+            var sprint = Clip("Jogador", "Correr");
             bt.AddChild(idle, 0f);
-            bt.AddChild(walk != null ? walk : Clip("Jogador", "Andar"), 1.4f);
-            bt.AddChild(jog != null ? jog : Clip("Jogador", "Trote"), 3.6f);
-            bt.AddChild(sprint != null ? sprint : Clip("Jogador", "Correr"), 6.8f);
+            bt.AddChild(walk, 1.4f);
+            bt.AddChild(jog, 3.6f);
+            bt.AddChild(sprint, 6.8f);
             sm.defaultState = loco;
-            AddClipState(sm, "Apitar", QClip("UAL1", "Interact"), 1.1f, loco, 0.9f, 0.2f);
-            AddClipState(sm, "Cartao", QClip("UAL2", "Idle_Rail_Call"), 1f, loco, 0.95f, 0.25f);
-            AddClipState(sm, "Bandeira", QClip("UAL2", "Idle_Rail_Call"), 0.8f, null, 0f, 0f);
-            AddClipState(sm, "Conversar", QClip("UAL1", "Idle_Talking_Loop"), 1f, loco, 1.8f, 0.3f);
-            AddClipState(sm, "Negar", QClip("UAL2", "Idle_No_Loop"), 1f, loco, 1.2f, 0.25f);
+            // Gestos do árbitro: usar animações nativas se existirem
+            var apitarClip = JClip("Interact");
+            var cartaoClip = JClip("Idle_Rail_Call");
+            var bandeiraClip = JClip("Idle_Rail_Call");
+            var conversarClip = JClip("Idle_Talking_Loop");
+            var negarClip = JClip("Idle_No_Loop");
+            if (apitarClip != null) AddClipState(sm, "Apitar", apitarClip, 1.1f, loco, 0.9f, 0.2f);
+            if (cartaoClip != null) AddClipState(sm, "Cartao", cartaoClip, 1f, loco, 0.95f, 0.25f);
+            if (bandeiraClip != null) AddClipState(sm, "Bandeira", bandeiraClip, 0.8f, null, 0f, 0f);
+            if (conversarClip != null) AddClipState(sm, "Conversar", conversarClip, 1f, loco, 1.8f, 0.3f);
+            if (negarClip != null) AddClipState(sm, "Negar", negarClip, 1f, loco, 1.2f, 0.25f);
             EnableIK(ac);
             EditorUtility.SetDirty(ac);
             return ac;

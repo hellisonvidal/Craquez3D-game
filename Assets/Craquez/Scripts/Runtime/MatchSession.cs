@@ -856,7 +856,9 @@ namespace Craquez
             }
 
             // □ / X: Bote em pé / Jogo de corpo (Standing Tackle / Shoulder Charge)
-            if (shootDown && humanTackleCooldown <= 0f && !CanHumanShoot(Human))
+            // Em defesa: pode dar bote se NÃO estiver em contexto de ataque (não tem posse, bola não está vindo pro pé)
+            bool inAttackContext = HumanAttackingContext();
+            if (shootDown && humanTackleCooldown <= 0f && !inAttackContext)
             {
                 if ((Owner != null && Owner.time != Human.time && Vector3.Distance(Human.Pos, Owner.Pos) < 2.8f) ||
                     (Owner == null && Vector3.Distance(Human.Pos, BallPos) < 2.2f))
@@ -866,7 +868,8 @@ namespace Craquez
                 }
             }
             // ○ / B: Carrinho (Sliding Tackle)
-            else if (slideDown && !CanHumanShoot(Human))
+            // Em defesa: carrinho se não estiver em contexto de ataque E bola ao alcance (5.4m)
+            else if (slideDown && !inAttackContext)
             {
                 if (Vector3.Distance(Human.Pos, BallPos) < 5.4f)
                     TryTackle(Human, true);

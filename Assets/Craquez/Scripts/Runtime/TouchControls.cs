@@ -377,6 +377,7 @@ namespace Craquez
                 InputBridge.VirtualShoot = btnLeft.held;
                 InputBridge.VirtualFinesse = btnBottom.held;
                 InputBridge.VirtualChip = btnTop.held;
+                InputBridge.VirtualSlide = btnLeft.held && btnLeft.swipe == SwipeDir.Down;
             }
             else
             {

@@ -82,7 +82,7 @@ namespace Craquez
         [Header("Controle Humano (Modo Goleiro)")]
         public bool humanControlled;
         public Transform cameraTransform;
-        bool prevDive, prevJump, prevBlock;
+        bool prevDive, prevJump, prevBlock, prevSlide;
         bool shotInFlight;
 
         /// <summary>true = encaixou (GK_HoldingBall), false = espalmou/rebateu para lateral ou linha de fundo.</summary>
@@ -97,6 +97,7 @@ namespace Craquez
         CapsuleCollider bodyCapsule;
         Rigidbody rootBody;
         FootGrounder grounder;
+        GoalkeeperLocomotion gkLocomotion;
 
         Transform lHand, rHand, lFore, rFore, chest, hips, lFoot, rFoot;
         Vector3 velocity;
@@ -133,6 +134,10 @@ namespace Craquez
             sockets = GetComponent<MixamoBoneSockets>();
             if (sockets == null) sockets = gameObject.AddComponent<MixamoBoneSockets>();
             sockets.InitializeSockets();
+
+            // Obtém ou adiciona o componente de locomoção do goleiro
+            gkLocomotion = GetComponent<GoalkeeperLocomotion>();
+            if (gkLocomotion == null) gkLocomotion = gameObject.AddComponent<GoalkeeperLocomotion>();
 
             if (anim != null)
             {
@@ -204,7 +209,7 @@ namespace Craquez
         /// <summary>
         /// Alterna a cápsula entre vertical (em pé) e horizontalizada durante a ponte (mergulho)
         /// para que o corpo horizontalizado não flutue em pé nem afunde no chão.
-        /// Usa as dimensões originais do prefab como base.
+        /// Usa as dimensões originais do prefab como base e ajusta o centro para acompanhar o quadril (Hips) durante o mergulho.
         /// </summary>
         void SetCapsuleStanding(bool standing)
         {
@@ -224,6 +229,21 @@ namespace Craquez
                 bodyCapsule.height = originalCapsuleHeight * 0.92f; // Ligeiramente menor para não afundar
                 bodyCapsule.center = new Vector3(0f, originalCapsuleCenter.y * 0.48f, 0f); // Centro mais baixo durante o mergulho
             }
+        }
+
+        /// <summary>
+        /// Atualiza o centro da cápsula horizontal durante o mergulho para acompanhar a posição do quadril (Hips),
+        /// garantindo que o collider físico acompanhe a malha visual e evite flutuar ou afundar.
+        /// </summary>
+        void UpdateDiveCapsule()
+        {
+            if (bodyCapsule == null || !diving || bodyCapsule.direction != 0) return;
+            if (hips == null) return;
+
+            // Posição do quadril em coordenadas locais do goleiro
+            Vector3 hipsLocal = transform.InverseTransformPoint(hips.position);
+            // Ajusta o centro da cápsula para seguir o quadril (apenas Y, mantém X/Z no centro)
+            bodyCapsule.center = new Vector3(0f, hipsLocal.y, 0f);
         }
 
         void OnEnable() { BallPhysics.OnShot += HandleShot; }
@@ -254,7 +274,11 @@ namespace Craquez
             if (anim != null)
             {
                 anim.SetBool(MirrorHash, false);
-                anim.Play("Locomocao", 0, 0f);
+                // Inicia no estado GK_Pronto (idle) em vez de Locomocao genérico
+                if (anim.HasState(0, Animator.StringToHash("GK_Pronto")))
+                    anim.Play("GK_Pronto", 0, 0f);
+                else
+                    anim.Play("Locomocao", 0, 0f);
             }
         }
 
@@ -472,9 +496,9 @@ namespace Craquez
         {
             ikWeight = Mathf.MoveTowards(ikWeight, 0f, dt * 3f);
             Vector3 stick = HumanStickWorld();
-            bool dive = InputBridge.Shoot, jump = InputBridge.Chip, block = InputBridge.Finesse;
-            bool diveDown = dive && !prevDive, jumpDown = jump && !prevJump, blockDown = block && !prevBlock;
-            prevDive = dive; prevJump = jump; prevBlock = block;
+            bool dive = InputBridge.Shoot, jump = InputBridge.Chip, block = InputBridge.Finesse, slide = InputBridge.SlideTackle;
+            bool diveDown = dive && !prevDive, jumpDown = jump && !prevJump, blockDown = block && !prevBlock, slideDown = slide && !prevSlide;
+            prevDive = dive; prevJump = jump; prevBlock = block; prevSlide = slide;
 
             float predictedY = 0.8f;
             float predictedTime = 0.40f;
@@ -524,6 +548,28 @@ namespace Craquez
                 diving = false;
                 PlayCatchBlock();
                 if (ball != null) ikTarget = ball.transform.position;
+                return;
+            }
+            // Carrinho do goleiro (Slide Tackle) - Botão ○ / B ou deslizar BOTE p/ baixo no toque
+            if (slideDown)
+            {
+                float lat = Vector3.Dot(stick, transform.right);
+                if (Mathf.Abs(lat) < 0.22f)
+                {
+                    // Carrinho reto para frente (pé esticado)
+                    ActiveQuadrant = QuadranteDefesa.GK_FootSave;
+                    float travel = 0.6f;
+                    float apex = 0.05f;
+                    StartQuadrantSave(ActiveQuadrant, 1f, travel, 0.3f, apex);
+                }
+                else
+                {
+                    // Carrinho lateral
+                    ActiveQuadrant = QuadranteDefesa.GK_FootSave;
+                    float travel = Mathf.Lerp(0.75f, maxDiveTravel * 0.7f, Mathf.Clamp01(Mathf.Abs(lat)));
+                    float apex = 0.05f;
+                    StartQuadrantSave(ActiveQuadrant, Mathf.Sign(lat), travel, 0.3f, apex);
+                }
                 return;
             }
 
@@ -638,21 +684,31 @@ namespace Craquez
             if (anim != null)
             {
                 if (!anim.enabled) anim.enabled = true;
-                if (velocity.sqrMagnitude < 0.002f)
+
+                // Deixa o GoalkeeperLocomotion controlar os parâmetros de locomoção quando em estados de posicionamento/recuperação
+                bool locoControlled = gkLocomotion != null &&
+                    (State == Estado.Posicionando || State == Estado.Recuperando) &&
+                    !diving && !humanControlled;
+
+                if (!locoControlled)
                 {
-                    velocity = Vector3.zero;
-                    float curLat = anim.GetFloat(LateralHash);
-                    float curFwd = anim.GetFloat(ForwardHash);
-                    anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
-                    anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.02f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 9f));
+                    if (velocity.sqrMagnitude < 0.002f)
+                    {
+                        velocity = Vector3.zero;
+                        float curLat = anim.GetFloat(LateralHash);
+                        float curFwd = anim.GetFloat(ForwardHash);
+                        anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
+                        anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.02f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 9f));
+                    }
+                    else
+                    {
+                        float latVel = Vector3.Dot(velocity, transform.right);
+                        float fwdVel = Vector3.Dot(velocity, transform.forward);
+                        anim.SetFloat(LateralHash, latVel * 1.75f, 0.10f, dt);
+                        anim.SetFloat(ForwardHash, fwdVel * 1.35f, 0.10f, dt);
+                    }
                 }
-                else
-                {
-                    float latVel = Vector3.Dot(velocity, transform.right);
-                    float fwdVel = Vector3.Dot(velocity, transform.forward);
-                    anim.SetFloat(LateralHash, latVel * 1.75f, 0.10f, dt);
-                    anim.SetFloat(ForwardHash, fwdVel * 1.35f, 0.10f, dt);
-                }
+                // Se locoControlled, o GoalkeeperLocomotion.LateUpdate cuida dos parâmetros
             }
 
             bool ready = State == Estado.Posicionando && !diving;
@@ -971,6 +1027,9 @@ namespace Craquez
                     p.y = 0f;
                 }
                 transform.position = p;
+
+                // Atualiza a cápsula horizontal para acompanhar o quadril durante o mergulho
+                UpdateDiveCapsule();
             }
 
             bool wasDive = diving && anim != null &&

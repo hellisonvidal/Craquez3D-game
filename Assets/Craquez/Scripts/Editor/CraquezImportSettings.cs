@@ -71,16 +71,6 @@ namespace Craquez.EditorTools
                     mi.isReadable = false;
                 }
             }
-            else if (assetPath.Contains("/Animations/Quaternius/"))
-            {
-                // Universal Animation Library (Quaternius, CC0): esqueleto do manequim UE, vários clipes por arquivo
-                mi.animationType = ModelImporterAnimationType.Human;
-                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                mi.bakeAxisConversion = true;
-                mi.importAnimation = true;
-                mi.optimizeGameObjects = false;
-                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
-            }
             else if (assetPath.Contains("/Animations/"))
             {
                 mi.animationType = ModelImporterAnimationType.Human;
@@ -93,9 +83,6 @@ namespace Craquez.EditorTools
             }
         }
 
-        /// <summary>Clipes da Quaternius em que o corpo sai do chão (queda, carrinho, levantar): mantêm a altura real na pose (lockRootHeightY = true, heightFromFeet = false).</summary>
-        static readonly string[] QuaterniusFreeHeight = { "Death01", "LayToIdle", "Slide_Start", "Slide_Loop", "Slide_Exit", "Hit_Knockback", "Roll", "Jump_Start", "Jump_Loop", "Jump_Land" };
-
         public static string TakeName(string n)
         {
             int i = n.LastIndexOf('|');
@@ -106,33 +93,6 @@ namespace Craquez.EditorTools
         {
             if (!assetPath.StartsWith(Root + "Animations/")) return;
             var mi = (ModelImporter)assetImporter;
-            if (assetPath.Contains("/Quaternius/"))
-            {
-                var takes = mi.defaultClipAnimations;
-                if (takes == null || takes.Length == 0) return;
-                for (int i = 0; i < takes.Length; i++)
-                {
-                    var c = takes[i];
-                    string n = TakeName(c.takeName);
-                    bool loopQ = n.EndsWith("_Loop");
-                    bool free = System.Array.IndexOf(QuaterniusFreeHeight, n) >= 0;
-                    c.name = n;
-                    c.loopTime = loopQ;
-                    c.loopPose = loopQ;
-                    c.lockRootRotation = true;
-                    c.keepOriginalOrientation = true;
-                    // CRÍTICO: applyRootMotion é false em tempo de execução; lockRootHeightY DEVE ser true para que a
-                    // curva vertical seja gravada na pose (caso contrário a Unity subtrai ~0,88m e enterra o jogador no chão!)
-                    c.lockRootHeightY = true;
-                    c.keepOriginalPositionY = true;
-                    c.lockRootPositionXZ = true;
-                    c.keepOriginalPositionXZ = false;
-                    c.heightFromFeet = !free;
-                    takes[i] = c;
-                }
-                mi.clipAnimations = takes;
-                return;
-            }
             string file = Path.GetFileNameWithoutExtension(assetPath);
             bool loop = System.Array.IndexOf(LoopClips, file) >= 0;
             bool freeHeight = System.Array.IndexOf(FreeHeightClips, file) >= 0;
