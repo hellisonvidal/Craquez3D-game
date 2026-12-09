@@ -666,7 +666,6 @@ namespace Craquez.EditorTools
             var sprint = Clip("Jogador", "Disparada");
             bt.AddChild(sprint != null ? sprint : run, 10.2f);
             // corrida de velocidade máxima: Disparada nativa (passada longa, pés sem deslizar acima de ~7 m/s)
-            var sprint = Clip("Jogador", "Disparada");
             if (sprint != null) bt.AddChild(sprint, 12f);
             var ch = bt.children;
             ch[3].timeScale = 1.18f;
@@ -737,10 +736,8 @@ namespace Craquez.EditorTools
                     tCarrinho.duration = 0.2f;
                 }
             }
-            if (deslize != null && deslizeLoop != null)
-            {
-                var a = deslize.AddTransition(deslizeLoop); a.hasExitTime = true; a.exitTime = 0.95f; a.duration = 0.05f;
-            }
+            // deslize/deslizeLoop removidos (eram animações Quaternius)
+            // Carrinho usa animação nativa única
             if (levantar == null) Debug.LogWarning("[Craquez 3D] Sem clipe de levantar: o jogador levanta direto na locomoção.");
             EnableIK(ac);
             EditorUtility.SetDirty(ac);

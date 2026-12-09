@@ -334,7 +334,7 @@ namespace Craquez
             // Cotovelos para fora para evitar cruzamento
             anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, ikWeight * 0.5f);
             anim.SetIKHintPositionWeight(AvatarIKHint.RightElbow, ikWeight * 0.5f);
-            anim.SetIKHintPosition(AvatarIKHint.LeftElbow, leftTarget + left * 0.3f + up * 0.1f);
+            anim.SetIKHintPosition(AvatarIKHint.LeftElbow, leftTarget - right * 0.3f + up * 0.1f);
             anim.SetIKHintPosition(AvatarIKHint.RightElbow, rightTarget + right * 0.3f + up * 0.1f);
         }
     }

@@ -112,7 +112,7 @@ namespace Craquez
         Vector3 diveFrom, diveTo, predictedHitPoint;
         float timeToImpact;
         float diveStart, diveDuration, diveHeight;
-        bool diving;
+        public bool diving;
         float diveSide; // +1 = Direita do goleiro, -1 = Esquerda do goleiro
         float gkSplashTimer;
         bool gkSplashLeft;
