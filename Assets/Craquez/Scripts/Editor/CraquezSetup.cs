@@ -308,11 +308,13 @@ namespace Craquez.EditorTools
             asset.renderScale = 1f;
             asset.shadowDistance = 88f;
             asset.shadowCascadeCount = 4;
-            // supportsSoftShadows é somente leitura no URP 17: grava o campo serializado
+            // supportsSoftShadows e mainLightShadowmapResolution são somente leitura no URP 14/17: grava os campos serializados
             var so = new SerializedObject(asset);
             var soft = so.FindProperty("m_SoftShadowsSupported");
-            if (soft != null) { soft.boolValue = true; so.ApplyModifiedPropertiesWithoutUndo(); }
-            asset.mainLightShadowmapResolution = 2048;
+            if (soft != null) { soft.boolValue = true; }
+            var shadowRes = so.FindProperty("m_MainLightShadowmapResolution");
+            if (shadowRes != null) { shadowRes.intValue = 2048; }
+            so.ApplyModifiedPropertiesWithoutUndo();
             asset.maxAdditionalLightsCount = 4;
             asset.supportsCameraDepthTexture = false;
             EditorUtility.SetDirty(asset);
