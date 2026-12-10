@@ -2,6 +2,14 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.13.1] — 2026-12-09
+
+- **Correção dos builds Android e Windows no Unity 2022.3 LTS:**
+  - `Packages/manifest.json`: restaurados os módulos nativos da Unity compatíveis com o 2022.3 (física, áudio, vídeo, animação, `director`/Playables, UnityWebRequest, AndroidJNI, UI etc.), removidos indevidamente no commit anterior; mantidos URP 14.0.11, Input System 1.6.3 e uGUI 1.0.0.
+  - Removidos `Assets/UniversalRenderPipelineGlobalSettings.asset` e `Assets/DefaultVolumeProfile.asset`, gerados pelo URP 17 (Unity 6) e incompatíveis com o URP 14; o URP 14 recria seus próprios arquivos. Limpa a referência a eles em `ProjectSettings/GraphicsSettings.asset`.
+  - `android-release.yml`: `unityVersion: 2022.3.60f1` explícito, igual ao workflow do Windows.
+  - `GoalkeeperAI.cs`: indentação de `FindAnyPlayer()`.
+
 ## [1.11.0] — 2026-12-07
 
 - **Remoção do quadrado branco em volta da bola (`BallPhysics.cs`):** removidos os planos horizontais gerados em tempo de execução (`SombraBola` / `MarcadorBola`), cujo *fallback* para `Sprites/Default` nos builds finais renderizava um quadrado branco opaco acompanhando a bola; mantida a sombra circular suave nativa do URP projetada pela própria esfera da bola.
