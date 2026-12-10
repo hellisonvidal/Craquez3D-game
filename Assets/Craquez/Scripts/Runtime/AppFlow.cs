@@ -375,7 +375,7 @@ namespace Craquez
                 case Tela.Partida:
                     items.Add(new Item
                     {
-                        label = "Clima", tipo = Tipo.Lista, value = () => Climas[climaSel],
+                        section = "PARTIDA", label = "Clima", tipo = Tipo.Lista, value = () => Climas[climaSel],
                         change = d => SetClima((climaSel + d + 4) % 4)
                     });
                     items.Add(new Item { label = "Seu time", tipo = Tipo.Lista, value = () => TimesNomes[GameSettings.TimeUsuario], change = d => GameSettings.TimeUsuario = 1 - GameSettings.TimeUsuario });
@@ -393,12 +393,12 @@ namespace Craquez
                     });
                     items.Add(new Item { label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
-                    items.Add(new Item { section = "TÁTICA", label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
-                    items.Add(new Item { label = "Estilo de Jogo", tipo = Tipo.Lista, value = () => GameSettings.EstiloUsuario.ToString(), change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5) });
-                    items.Add(new Item { label = "Pressão", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%", change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f) });
-                    items.Add(new Item { label = "Linha Defensiva", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%", change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f) });
-                    items.Add(new Item { label = "Largura", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%", change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f) });
-                    items.Add(new Item { label = "Verticalidade", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%", change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { section = "TÁTICA", column = 1, label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
+                    items.Add(new Item { column = 1, label = "Estilo de Jogo", tipo = Tipo.Lista, value = () => GameSettings.EstiloUsuario.ToString(), change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5) });
+                    items.Add(new Item { column = 1, label = "Pressão", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%", change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { column = 1, label = "Linha Defensiva", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%", change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { column = 1, label = "Largura", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%", change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { column = 1, label = "Verticalidade", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%", change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { label = "INICIAR JOGO-TREINO", tipo = Tipo.Botao, activate = StartMatch });
                     items.Add(new Item { label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
                     break;
@@ -825,7 +825,7 @@ namespace Craquez
             if (chosen) UiKit.RoundBorder(r, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.8f), rad, (focus ? 5 : 3) * S);
         }
 
-        // --- preparar partida: lista de opções + iniciar
+        // --- preparar partida: opções em duas colunas + barra fixa de botões embaixo (nunca cobre as opções)
         void DrawPartida(float W, float H)
         {
             BuildItems();
@@ -834,32 +834,53 @@ namespace Craquez
             float intro = UiKit.EaseOut(telaTime / 0.4f);
             UiKit.Text(new Rect(x0, 34 * S, W, 80 * S), "JOGO-TREINO  •  11 x 11", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
             UiKit.Text(new Rect(x0, 104 * S, W, 40 * S), "Craquez FC x Atlético Celeste • árbitro e dois assistentes • regras completas", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
-            float colW = Mathf.Min(W - x0 * 2f, 900 * S);
-            float rowH = 74 * S, gap = 10 * S;
-            float y = 160 * S;
+
+            float colGap = 40 * S;
+            float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
+            float rowH = 66 * S, rowGap = 8 * S;
+            float[] y = { 160 * S, 160 * S };
+            int startIdx = -1, backIdx = -1;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
-                bool focus = i == sel && !usingPointer;
                 if (it.tipo == Tipo.Botao)
                 {
-                    bool start = it.label == "INICIAR JOGO-TREINO";
-                    float bw = start ? 520 * S : 260 * S, bh = start ? 92 * S : 76 * S;
-                    Rect b = start ? new Rect(x0, Mathf.Min(y + 10 * S, H - bh - 90 * S), bw, bh)
-                                   : new Rect(x0 + 544 * S, Mathf.Min(y - 92 * S + 8 * S, H - bh - 98 * S), bw, bh);
-                    UiKit.ShadowRect(b, 14 * S, 0.5f);
-                    UiKit.RoundRect(b, start ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
-                    if (focus) UiKit.RoundBorder(b, UiKit.Yellow, bh * 0.5f, 4 * S);
-                    UiKit.Text(b, start ? "INICIAR JOGO-TREINO  ›" : "VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
-                    if (ui.Hit(b)) { sel = i; Activate(it); }
-                    if (start) y += bh + 20 * S;
+                    if (it.label == "INICIAR JOGO-TREINO") startIdx = i; else backIdx = i;
                     continue;
                 }
-                Rect r = new Rect(x0, y, colW, rowH);
+                int c = Mathf.Clamp(it.column, 0, 1);
+                float cx = x0 + c * (colW + colGap);
+                if (!string.IsNullOrEmpty(it.section))
+                {
+                    if (y[c] > 170 * S) y[c] += 10 * S;
+                    UiKit.Text(new Rect(cx + 4 * S, y[c], colW, 36 * S), it.section, ui.Tiny, UiKit.Cyan, 0f);
+                    y[c] += 38 * S;
+                }
+                Rect r = new Rect(cx, y[c], colW, rowH);
                 it.rect = r;
-                DrawSettingRow(r, it, focus);
+                DrawSettingRow(r, it, i == sel && !usingPointer);
                 if (ui.Hit(r)) { sel = i; Activate(it); }
-                y += rowH + gap;
+                y[c] += rowH + rowGap;
+            }
+
+            // barra de botões fixa no rodapé: INICIAR (grande) + VOLTAR
+            float bh = 92 * S;
+            float by = H - bh - 50 * S;
+            float rowsEnd = Mathf.Max(y[0], y[1]);
+            by = Mathf.Max(by, rowsEnd + 12 * S); // só desce se a tela for muito baixa; nunca sobe sobre as opções
+            for (int k = 0; k < 2; k++)
+            {
+                int idx = k == 0 ? startIdx : backIdx;
+                if (idx < 0) continue;
+                bool start = k == 0;
+                bool focus = idx == sel && !usingPointer;
+                float bw = start ? 560 * S : 300 * S;
+                Rect b = new Rect(start ? x0 : x0 + 560 * S + 24 * S, by, bw, bh);
+                UiKit.ShadowRect(b, 14 * S, 0.5f);
+                UiKit.RoundRect(b, start ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
+                UiKit.RoundBorder(b, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
+                UiKit.Text(b, start ? "INICIAR JOGO-TREINO  ›" : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
+                if (ui.Hit(b)) { sel = idx; Activate(items[idx]); }
             }
         }
 
