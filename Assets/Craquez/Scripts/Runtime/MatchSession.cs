@@ -263,7 +263,7 @@ namespace Craquez
                 touch.enabled = true;
                 touch.goalkeeperMode = false;
                 touch.matchMode = true;
-                touch.matchHasBall = () => Human != null && HumanAttackingContext();
+                touch.matchHasBall = () => Human != null && TouchAttackingContext();
             }
             if (ProceduralAudio.Instance != null) ProceduralAudio.Instance.SetCrowd(0.55f);
 
@@ -594,6 +594,23 @@ namespace Craquez
         /// Verdadeiro quando o jogador humano está atacando com a bola (posse ativa, goleiro do próprio time segurando,
         /// bola adiantada na condução/arrancada ou passe do próprio time chegando a ele).
         /// </summary>
+        /// <summary>
+        /// Layout dos botões de toque: com a bola (ou bola parada a favor do time do jogador) = ataque;
+        /// sem a bola (ou bola parada a favor do adversário) = defesa.
+        /// </summary>
+        public bool TouchAttackingContext()
+        {
+            if (Human == null) return false;
+            // bola parada (lateral, escanteio, tiro de meta, falta, pênalti, saída): ninguém é "dono" da bola,
+            // então a posse é de quem vai cobrar
+            if (Phase == Fase.BolaParada || Phase == Fase.DisputaPenaltis)
+            {
+                if (Restart != null && Restart.time != null) return Restart.time == Human.time;
+                return false;
+            }
+            return HumanAttackingContext();
+        }
+
         public bool HumanAttackingContext()
         {
             if (UserTeam != null && KeeperHolding != null && KeeperHolding.time == UserTeam) return true;
@@ -1204,6 +1221,21 @@ namespace Craquez
 
             if (InputBridge.MenuPressed && Phase != Fase.Fim) { if (OnPauseRequested != null) OnPauseRequested(); return; }
             if (InputBridge.CameraPressed && Phase != Fase.DisputaPenaltis) CycleCamera();
+
+            // câmera: em lateral / escanteio / tiro de meta / falta afasta e levanta para enquadrar a cobrança inteira
+            if (cameraRig != null)
+            {
+                bool sp = Phase == Fase.BolaParada && Restart != null &&
+                          (Restart.tipo == TipoReinicio.Lateral || Restart.tipo == TipoReinicio.Escanteio ||
+                           Restart.tipo == TipoReinicio.TiroDeMeta || Restart.tipo == TipoReinicio.Falta);
+                cameraRig.setPieceActive = sp;
+                if (sp)
+                {
+                    cameraRig.setPieceFocus = Restart.spot;
+                    cameraRig.setPieceStrength = Restart.tipo == TipoReinicio.Lateral ? 1f :
+                                                 (Restart.tipo == TipoReinicio.Falta ? 0.55f : 0.8f);
+                }
+            }
 
             BallWatchdog(dt);
 
@@ -2191,15 +2223,10 @@ namespace Craquez
             var r = Restart;
             if (r == null) { ResumePlay(); return; }
 
-            // Auto-switch camera for throw-ins to properly frame the action
+            // Lateral: NÃO troca mais para a câmera "Lateral Próxima" (ela mira o centro do campo e escondia a cobrança).
+            // A câmera escolhida pelo jogador é mantida e o CameraRig recua/sobe sozinho em bola parada (setPieceActive).
             if (r.tipo == TipoReinicio.Lateral && r.etapa == EtapaReinicio.Pronto)
             {
-                if (cameraRig != null && cameraRig.mode != CameraRig.Modo.LateralProxima)
-                {
-                    savedThrowInCam = cameraRig.mode;
-                    cameraRig.mode = CameraRig.Modo.LateralProxima;
-                    cameraRig.Snap();
-                }
             }
             else if (r.tipo != TipoReinicio.Lateral && savedThrowInCam != CameraRig.Modo.Estadio)
             {

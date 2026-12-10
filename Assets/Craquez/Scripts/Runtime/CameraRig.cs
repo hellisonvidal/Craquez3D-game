@@ -42,6 +42,11 @@ namespace Craquez
         public bool matchMode;
         [Tooltip("+1 = o jogador controlado ataca o gol em +X; -1 = em -X.")]
         public float attackDir = 1f;
+        [Header("Bola parada (lateral, escanteio, tiro de meta, falta)")]
+        public bool setPieceActive;
+        public Vector3 setPieceFocus;
+        public float setPieceStrength = 1f;
+        float spBlend;
         [Tooltip("Cabeça do jogador controlado (visão do jogador).")]
         public Transform povHead;
         PovHeadHider hider;
@@ -293,6 +298,35 @@ namespace Craquez
             }
         }
 
+        /// <summary>
+        /// Bola parada: aproxima o ponto de mira da cobrança, afasta a câmera, sobe e abre o campo de visão,
+        /// para que a linha lateral/escanteio apareça inteira em vez de ficar cortada ou escondida.
+        /// </summary>
+        void ApplySetPiece(ref Vector3 pos, ref Vector3 look, ref float fov)
+        {
+            if (mode == Modo.VisaoJogador || mode == Modo.Comemoracao || mode == Modo.Menu) return;
+            float b = Mathf.SmoothStep(0f, 1f, spBlend) * Mathf.Clamp01(setPieceStrength);
+            Vector3 f = new Vector3(setPieceFocus.x, 0.6f, setPieceFocus.z);
+
+            // mira entre o lance e a cobrança (puxa mais para o ponto da bola parada)
+            Vector3 newLook = Vector3.Lerp(look, f, 0.7f * b);
+            newLook.y = Mathf.Lerp(look.y, 0.6f, b);
+
+            // recua ao longo da linha câmera→mira e sobe
+            Vector3 back = pos - look;
+            Vector3 newPos = newLook + back * (1f + 0.42f * b);
+            newPos.y = pos.y + 5.5f * b;
+
+            // câmeras que ficam dentro do estádio não podem atravessar a cerca
+            if (mode == Modo.LateralProxima || mode == Modo.Dinamica || mode == Modo.Aerea ||
+                mode == Modo.AtrasDoGol || mode == Modo.Goleiro || mode == Modo.AtrasDoJogador)
+                ClampInsideFence(ref newPos);
+
+            pos = newPos;
+            look = newLook;
+            fov = Mathf.Min(fov + 9f * b, 62f);
+        }
+
         void LateUpdate()
         {
             float dt = Time.deltaTime;
@@ -307,6 +341,8 @@ namespace Craquez
 
             Vector3 pos, look; float fov;
             Desired(out pos, out look, out fov);
+            spBlend = Mathf.MoveTowards(spBlend, (matchMode && setPieceActive) ? 1f : 0f, dt * 1.6f);
+            if (spBlend > 0.001f) ApplySetPiece(ref pos, ref look, ref fov);
             bool pov = mode == Modo.VisaoJogador;
             UpdateHeadHider(pov);
             if (cam != null) cam.nearClipPlane = pov ? 0.05f : 0.1f;
