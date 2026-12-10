@@ -957,13 +957,7 @@ namespace Craquez
 
         static PlayerController FindAnyPlayer()
         {
-#if UNITY_6000_0_OR_NEWER
-            return UnityEngine.Object.FindAnyObjectByType<PlayerController>();
-#elif UNITY_2023_1_OR_NEWER
-            return UnityEngine.Object.FindFirstObjectByType<PlayerController>();
-#else
-            return UnityEngine.Object.FindObjectOfType<PlayerController>();
-#endif
+return UnityEngine.Object.FindObjectOfType<PlayerController>();
         }
 
         /// <summary>

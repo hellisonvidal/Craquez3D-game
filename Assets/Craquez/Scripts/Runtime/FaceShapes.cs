@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using EntityId = UnityEngine.EntityId;
 
 namespace Craquez
 {
@@ -32,7 +31,7 @@ namespace Craquez
         }
 
         // Cache por jogador (instância) para geometria base única
-        static readonly Dictionary<EntityId, Mesh> playerBaseMesh = new Dictionary<EntityId, Mesh>();
+        static readonly Dictionary<int, Mesh> playerBaseMesh = new Dictionary<int, Mesh>();
         static readonly Dictionary<Mesh, Mesh> cache = new Dictionary<Mesh, Mesh>();
         static readonly Dictionary<Mesh, HeadFrame> frames = new Dictionary<Mesh, HeadFrame>();
 
@@ -49,7 +48,7 @@ namespace Craquez
         /// <summary>Sorteia e aplica um formato de rosto na cabeça e nos cabelos 3D; devolve a descrição (para o HUD).</summary>
         public static string Aplicar(GameObject go, System.Random rng)
         {
-            var playerId = go.GetEntityId();
+            var playerId = go.GetInstanceID();
             SkinnedMeshRenderer smr = null;
             var hairs = new List<SkinnedMeshRenderer>();
             foreach (var x in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))

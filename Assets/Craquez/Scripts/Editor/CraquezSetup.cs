@@ -1219,7 +1219,7 @@ namespace Craquez.EditorTools
         static void LinkMatchAssets(GameObject playerB, GameObject keeperA, GameObject referee, GameObject refereeB)
         {
             var scene = EditorSceneManager.OpenScene(ScenePath);
-            var boot = UnityEngine.Object.FindAnyObjectByType<ArenaBootstrap>();
+            var boot = UnityEngine.Object.FindObjectOfType<ArenaBootstrap>();
             if (boot == null) { Debug.LogError("[Craquez 3D] ArenaBootstrap não encontrado na cena."); return; }
             boot.playerPrefabB = playerB;
             boot.keeperPrefabA = keeperA;
