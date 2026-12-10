@@ -258,25 +258,83 @@ namespace Craquez
 
         public static Mentalidade Mentalidade(Funcao f, System.Random rng)
         {
+            // Base values with position group biases
+            bool isDefense = f == Funcao.Zagueiro || f == Funcao.Lateral || f == Funcao.Volante;
+            bool isMidfield = f == Funcao.Meia || f == Funcao.MeiaAberto || f == Funcao.Ponta;
+            bool isAttack = f == Funcao.Atacante;
+
+            float baseOfensividade = isDefense ? 0.35f : (isMidfield ? 0.55f : 0.7f);
+            float baseCriatividade = isDefense ? 0.4f : (isMidfield ? 0.6f : 0.55f);
+            float baseDisciplina = isDefense ? 0.7f : (isMidfield ? 0.55f : 0.5f);
+            float baseAgressividade = isDefense ? 0.65f : (isMidfield ? 0.5f : 0.55f);
+            float baseEspiritoEquipe = isDefense ? 0.7f : (isMidfield ? 0.65f : 0.55f);
+            float baseCompostura = isDefense ? 0.55f : (isMidfield ? 0.55f : 0.6f);
+            float baseLideranca = isDefense ? 0.55f : (isMidfield ? 0.5f : 0.45f);
+
             var m = new Mentalidade
             {
-                ofensividade = R(rng, 0.5f, 0.15f), criatividade = R(rng, 0.5f, 0.17f), disciplina = R(rng, 0.62f, 0.15f),
-                agressividade = R(rng, 0.5f, 0.17f), espiritoEquipe = R(rng, 0.65f, 0.17f), compostura = R(rng, 0.55f, 0.15f),
-                lideranca = R(rng, 0.45f, 0.2f)
+                ofensividade = R(rng, baseOfensividade, 0.15f),
+                criatividade = R(rng, baseCriatividade, 0.17f),
+                disciplina = R(rng, baseDisciplina, 0.15f),
+                agressividade = R(rng, baseAgressividade, 0.17f),
+                espiritoEquipe = R(rng, baseEspiritoEquipe, 0.17f),
+                compostura = R(rng, baseCompostura, 0.15f),
+                lideranca = R(rng, baseLideranca, 0.2f)
             };
+
+            // Position-specific tweaks
             switch (f)
             {
-                case Funcao.Zagueiro: m.ofensividade -= 0.25f; m.agressividade += 0.15f; m.disciplina += 0.1f; m.lideranca += 0.1f; break;
-                case Funcao.Lateral: m.ofensividade += 0.05f; m.espiritoEquipe += 0.05f; break;
-                case Funcao.Volante: m.ofensividade -= 0.15f; m.agressividade += 0.12f; m.espiritoEquipe += 0.1f; m.disciplina += 0.1f; break;
-                case Funcao.Meia: m.criatividade += 0.15f; m.ofensividade += 0.1f; break;
-                case Funcao.MeiaAberto: m.ofensividade += 0.1f; m.criatividade += 0.05f; break;
-                case Funcao.Ponta: m.ofensividade += 0.2f; m.criatividade += 0.18f; m.disciplina -= 0.1f; break;
-                case Funcao.Atacante: m.ofensividade += 0.28f; m.espiritoEquipe -= 0.08f; m.disciplina -= 0.05f; break;
+                case Funcao.Zagueiro:
+                    m.ofensividade -= 0.15f;
+                    m.agressividade += 0.1f;
+                    m.disciplina += 0.1f;
+                    m.lideranca += 0.1f;
+                    m.compostura += 0.05f;
+                    break;
+                case Funcao.Lateral:
+                    m.ofensividade += 0.1f;
+                    m.espiritoEquipe += 0.05f;
+                    m.criatividade += 0.05f;
+                    break;
+                case Funcao.Volante:
+                    m.ofensividade -= 0.1f;
+                    m.agressividade += 0.1f;
+                    m.espiritoEquipe += 0.1f;
+                    m.disciplina += 0.1f;
+                    m.lideranca += 0.05f;
+                    break;
+                case Funcao.Meia:
+                    m.criatividade += 0.15f;
+                    m.ofensividade += 0.1f;
+                    m.espiritoEquipe += 0.05f;
+                    m.compostura += 0.05f;
+                    break;
+                case Funcao.MeiaAberto:
+                    m.ofensividade += 0.1f;
+                    m.criatividade += 0.1f;
+                    m.disciplina -= 0.05f;
+                    break;
+                case Funcao.Ponta:
+                    m.ofensividade += 0.2f;
+                    m.criatividade += 0.18f;
+                    m.disciplina -= 0.1f;
+                    m.agressividade += 0.05f;
+                    break;
+                case Funcao.Atacante:
+                    m.ofensividade += 0.25f;
+                    m.espiritoEquipe -= 0.1f;
+                    m.disciplina -= 0.05f;
+                    m.compostura += 0.1f;
+                    break;
             }
-            m.ofensividade = Mathf.Clamp01(m.ofensividade); m.criatividade = Mathf.Clamp01(m.criatividade);
-            m.disciplina = Mathf.Clamp01(m.disciplina); m.agressividade = Mathf.Clamp01(m.agressividade);
-            m.espiritoEquipe = Mathf.Clamp01(m.espiritoEquipe); m.compostura = Mathf.Clamp01(m.compostura);
+
+            m.ofensividade = Mathf.Clamp01(m.ofensividade);
+            m.criatividade = Mathf.Clamp01(m.criatividade);
+            m.disciplina = Mathf.Clamp01(m.disciplina);
+            m.agressividade = Mathf.Clamp01(m.agressividade);
+            m.espiritoEquipe = Mathf.Clamp01(m.espiritoEquipe);
+            m.compostura = Mathf.Clamp01(m.compostura);
             m.lideranca = Mathf.Clamp01(m.lideranca);
             return m;
         }

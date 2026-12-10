@@ -20,6 +20,8 @@ namespace Craquez
     /// <summary>Analógico de toque: flutuante (nasce onde o dedo encosta), fixo (sempre no mesmo canto) ou ancorado (nasce onde o dedo encosta e não sai do lugar).</summary>
     public enum ModoJoystick { Flutuante = 0, Fixo = 1, Ancorado = 2 }
 
+    public enum TipoAssistenciaPasse { Manual = 0, SemiAssistido = 1, Assistido = 2 }
+
     /// <summary>Configurações do jogador, salvas no aparelho (PlayerPrefs).</summary>
     public static class GameSettings
     {
@@ -27,7 +29,8 @@ namespace Craquez
                      KVol = "craquez.volume", KPapel = "craquez.papel", KVib = "craquez.vibracao", KInv = "craquez.inverterX",
                      KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
-                     KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico";
+                     KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
+                     KPasseAssist = "craquez.passeAssist";
 
         public static ModoJoystick Joystick
         {
@@ -91,6 +94,13 @@ namespace Craquez
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt(KTime, 0), 0, 1); }
             set { PlayerPrefs.SetInt(KTime, Mathf.Clamp(value, 0, 1)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>0 = Manual, 1 = Semi-Assistido, 2 = Assistido.</summary>
+        public static TipoAssistenciaPasse AssistenciaPasse
+        {
+            get { return (TipoAssistenciaPasse)Mathf.Clamp(PlayerPrefs.GetInt(KPasseAssist, 1), 0, 2); }
+            set { PlayerPrefs.SetInt(KPasseAssist, (int)value); PlayerPrefs.Save(); }
         }
 
         public static LayoutControle Layout

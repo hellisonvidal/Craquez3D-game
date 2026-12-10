@@ -39,7 +39,6 @@ namespace Craquez
                 float bw = 190 * s, bh = 68 * s, gap = 12 * s;
                 float bx = W - bw - 20 * s;
                 if (TopButton(new Rect(bx, 18 * s, bw, bh), "PAUSA", UiKit.Red, s)) { if (OnPauseRequested != null) OnPauseRequested(); return; }
-                if (TopButton(new Rect(bx - (bw + gap), 18 * s, bw, bh), "CÂMERA", UiKit.Blue, s)) CycleCamera();
             }
 
             // barra de força eFootball (chute ou passe carregado)

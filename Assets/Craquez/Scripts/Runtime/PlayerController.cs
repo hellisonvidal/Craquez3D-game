@@ -1419,11 +1419,19 @@ namespace Craquez
             Vector3 d = passTarget - from; d.y = 0f;
             float D = Mathf.Max(0.5f, d.magnitude);
             Vector3 dir = d / D;
-            float sigma = (0.85f + passError * 7.0f + offFoot * 3.0f + velocity.magnitude * 0.08f) * accuracyScale;
+
+            // Pass assistance multiplier: Manual=1.5, SemiAssistido=1.0, Assistido=0.5
+            float assistMult = 1f;
+            var assist = GameSettings.AssistenciaPasse;
+            if (assist == TipoAssistenciaPasse.Manual) assistMult = 1.5f;
+            else if (assist == TipoAssistenciaPasse.SemiAssistido) assistMult = 1.0f;
+            else if (assist == TipoAssistenciaPasse.Assistido) assistMult = 0.5f;
+
+            float sigma = (0.85f + passError * 7.0f + offFoot * 3.0f + velocity.magnitude * 0.08f) * accuracyScale * assistMult;
             var ws = WeatherSystem.Instance;
             if (ws != null && ws.P != null) sigma += ws.P.wetness * 0.9f;
             dir = Quaternion.AngleAxis(Gauss() * sigma, Vector3.up) * dir;
-            float lenErr = 1f + Gauss() * (0.02f + passError * 0.065f);
+            float lenErr = 1f + Gauss() * (0.02f + passError * 0.065f) * assistMult;
             float pBoost = Mathf.Lerp(0.9f, 1.28f, passPower01);
             Vector3 v;
 

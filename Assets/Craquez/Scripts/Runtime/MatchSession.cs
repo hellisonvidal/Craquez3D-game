@@ -2145,10 +2145,33 @@ namespace Craquez
             HoldCarryBallInHands(tk, true);
         }
 
+        CameraRig.Modo savedThrowInCam = CameraRig.Modo.Estadio;
+
         void UpdateRestart()
         {
             var r = Restart;
             if (r == null) { ResumePlay(); return; }
+
+            // Auto-switch camera for throw-ins to properly frame the action
+            if (r.tipo == TipoReinicio.Lateral && r.etapa == EtapaReinicio.Pronto)
+            {
+                if (cameraRig != null && cameraRig.mode != CameraRig.Modo.LateralProxima)
+                {
+                    savedThrowInCam = cameraRig.mode;
+                    cameraRig.mode = CameraRig.Modo.LateralProxima;
+                    cameraRig.Snap();
+                }
+            }
+            else if (r.tipo != TipoReinicio.Lateral && savedThrowInCam != CameraRig.Modo.Estadio)
+            {
+                // Restore previous camera mode after throw-in
+                if (cameraRig != null)
+                {
+                    cameraRig.mode = savedThrowInCam;
+                    savedThrowInCam = CameraRig.Modo.Estadio;
+                    cameraRig.Snap();
+                }
+            }
 
             // Tiro de meta: o goleiro busca a bola, deposita na pequena área e bate com os pés via GoalkeeperAI.TakeGoalKick
             if (r.tipo == TipoReinicio.TiroDeMeta)
@@ -2492,6 +2515,13 @@ namespace Craquez
                 StartCoroutine(CornerKickHuman(r, passMode));
                 return;
             }
+            if (r.tipo == TipoReinicio.Saida)
+            {
+                // Saída de bola: passe para trás para companheiro
+                HumanExecutePass(passMode, 0.52f);
+                if (!r.taker.pc.PassPending) r.executing = false;
+                return;
+            }
             HumanExecutePass(passMode, 0.52f);
             if (!r.taker.pc.PassPending) r.executing = false;
         }
@@ -2702,6 +2732,14 @@ namespace Craquez
             Phase = Fase.Jogo;
             phaseTime = 0f;
             Restart = null;
+
+            // Restore camera mode after throw-in
+            if (savedThrowInCam != CameraRig.Modo.Estadio && cameraRig != null)
+            {
+                cameraRig.mode = savedThrowInCam;
+                savedThrowInCam = CameraRig.Modo.Estadio;
+                cameraRig.Snap();
+            }
         }
 
         // ============================================================ faltas, cartões e contusões

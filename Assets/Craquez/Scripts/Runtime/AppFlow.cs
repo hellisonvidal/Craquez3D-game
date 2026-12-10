@@ -367,6 +367,7 @@ namespace Craquez
                     items.Add(new Item { label = "CÂMERA", tipo = Tipo.Lista, value = () => CameraRig.Nome(cameraRig.mode), change = d => match.CycleCameraFromMenu() });
                     items.Add(new Item { label = "MINI MAPA", tipo = Tipo.Lista, value = () => GameSettings.MiniMapa ? "Ligado" : "Desligado", change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { label = "NOMES DOS JOGADORES", tipo = Tipo.Lista, value = () => GameSettings.NomesJogadores ? "Ligados" : "Desligados", change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
+                    items.Add(new Item { label = "TIPO DE PASSE", tipo = Tipo.Lista, value = () => GameSettings.AssistenciaPasse == TipoAssistenciaPasse.Manual ? "Manual" : (GameSettings.AssistenciaPasse == TipoAssistenciaPasse.SemiAssistido ? "Semi-Assistido" : "Assistido"), change = d => GameSettings.AssistenciaPasse = (TipoAssistenciaPasse)(((int)GameSettings.AssistenciaPasse + d + 3) % 3) });
                     items.Add(new Item { label = "CONFIGURAÇÕES", activate = () => { configBack = Tela.Pausa; Go(Tela.Config); } });
                     items.Add(new Item { label = "SAIR PARA O MENU", activate = ExitMatch });
                     break;
@@ -427,6 +428,12 @@ namespace Craquez
                             change = d => GameSettings.TamanhoControles = (GameSettings.TamanhoControles + d + 3) % 3
                         });
                         items.Add(new Item { label = "Correr no analógico (borda)", tipo = Tipo.Alternar, on = () => GameSettings.CorrerNoAnalogico, change = d => GameSettings.CorrerNoAnalogico = !GameSettings.CorrerNoAnalogico });
+                        items.Add(new Item
+                        {
+                            section = "JOGABILIDADE", label = "Assistência de Passe", tipo = Tipo.Lista,
+                            value = () => GameSettings.AssistenciaPasse == TipoAssistenciaPasse.Manual ? "Manual" : (GameSettings.AssistenciaPasse == TipoAssistenciaPasse.SemiAssistido ? "Semi-Assistido" : "Assistido"),
+                            change = d => GameSettings.AssistenciaPasse = (TipoAssistenciaPasse)(((int)GameSettings.AssistenciaPasse + d + 3) % 3)
+                        });
                     }
                     items.Add(new Item
                     {
