@@ -95,6 +95,7 @@ jobs:
           buildMethod: Craquez.EditorTools.CraquezCI.BuildWindows
           versioning: Custom
           version: ${{ steps.v.outputs.version }}
+          unityVersion: 2022.3.60f1
 
       - name: Gerar instalador (.exe) e pacote (.zip) Windows
         id: pkg
