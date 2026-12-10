@@ -114,6 +114,7 @@ jobs:
         with:
           allowDirtyBuild: ${{ matrix.tv }}
           targetPlatform: Android
+          unityVersion: 2022.3.60f1
           buildName: ${{ matrix.prefixo }}
           buildMethod: Craquez.EditorTools.CraquezCI.BuildAndroid
           versioning: Custom
