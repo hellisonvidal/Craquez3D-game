@@ -191,20 +191,59 @@ namespace Craquez
             float aiSkill = dificuldade == 0 ? 1.35f : (dificuldade == 1 ? 1f : 0.8f);
             var rng = new System.Random(Random.Range(0, int.MaxValue));
             string[] forms = Formacoes.Nomes;
+
+            // Aplicar configurações táticas do usuário
+            string userFormacao = GameSettings.FormacaoUsuario.ToString().Replace("_", "-");
+            float userPressao = GameSettings.PressaoUsuario;
+            float userLinhaDef = GameSettings.LinhaDefensivaUsuario;
+            float userLargura = GameSettings.LarguraUsuario;
+            float userVertical = GameSettings.VerticalidadeUsuario;
+
+            // Aplicar estilo de jogo
+            switch (GameSettings.EstiloUsuario)
+            {
+                case EstiloJogo.Posse:
+                    userPressao = Mathf.Min(userPressao + 0.1f, 0.9f);
+                    userLargura = Mathf.Max(userLargura - 0.1f, 0.5f);
+                    userVertical = Mathf.Min(userVertical + 0.1f, 0.9f);
+                    break;
+                case EstiloJogo.ContraAtaque:
+                    userPressao = Mathf.Max(userPressao - 0.15f, 0.2f);
+                    userLinhaDef = Mathf.Max(userLinhaDef - 0.1f, 0.2f);
+                    userVertical = Mathf.Max(userVertical - 0.1f, 0.3f);
+                    break;
+                case EstiloJogo.PressaoAlta:
+                    userPressao = Mathf.Min(userPressao + 0.2f, 0.95f);
+                    userLinhaDef = Mathf.Min(userLinhaDef + 0.15f, 0.8f);
+                    userVertical = Mathf.Min(userVertical + 0.15f, 0.9f);
+                    break;
+                case EstiloJogo.Defensivo:
+                    userPressao = Mathf.Max(userPressao - 0.1f, 0.2f);
+                    userLinhaDef = Mathf.Max(userLinhaDef - 0.15f, 0.2f);
+                    userLargura = Mathf.Max(userLargura - 0.1f, 0.5f);
+                    break;
+            }
+
             Times = new[]
             {
                 new TimeInfo
                 {
                     nome = "Craquez FC", sigla = "CRQ", cor = new Color(0.12f, 0.31f, 0.82f), corSecundaria = new Color(0.95f, 0.95f, 0.95f),
-                    indice = 0, attackDir = 1f, formacao = forms[rng.Next(forms.Length)],
-                    pressao = 0.6f, linhaDefensiva = 0.55f, largura = 0.85f, verticalidade = 0.55f,
+                    indice = 0, attackDir = 1f, formacao = userTeam == 0 ? userFormacao : forms[rng.Next(forms.Length)],
+                    pressao = userTeam == 0 ? userPressao : 0.6f,
+                    linhaDefensiva = userTeam == 0 ? userLinhaDef : 0.55f,
+                    largura = userTeam == 0 ? userLargura : 0.85f,
+                    verticalidade = userTeam == 0 ? userVertical : 0.55f,
                     kitA = kitA_Casa, kitB = kitB_Casa, kitGoleiro = kitB_GoleiroCasa, goleiroModeloA = false
                 },
                 new TimeInfo
                 {
                     nome = "Atlético Celeste", sigla = "ATC", cor = new Color(0.36f, 0.72f, 0.91f), corSecundaria = new Color(0.95f, 0.95f, 0.95f),
-                    indice = 1, attackDir = -1f, formacao = forms[rng.Next(forms.Length)],
-                    pressao = 0.45f, linhaDefensiva = 0.45f, largura = 0.9f, verticalidade = 0.45f,
+                    indice = 1, attackDir = -1f, formacao = userTeam == 1 ? userFormacao : forms[rng.Next(forms.Length)],
+                    pressao = userTeam == 1 ? userPressao : 0.45f,
+                    linhaDefensiva = userTeam == 1 ? userLinhaDef : 0.45f,
+                    largura = userTeam == 1 ? userLargura : 0.9f,
+                    verticalidade = userTeam == 1 ? userVertical : 0.45f,
                     kitA = kitA_Visitante, kitB = kitB_Visitante, kitGoleiro = kitA_GoleiroVisitante, goleiroModeloA = false
                 }
             };

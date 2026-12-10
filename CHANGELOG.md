@@ -2,6 +2,19 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.14.0] — 2026-12-09
+
+- **Sistema de manutenção tática completo nas configurações (`GameSettings.cs`, `AppFlow.cs`, `MatchSession.cs`):**
+  - Nova seção **TÁTICA** no menu Configurações e no preparar partida com 7 formações disponíveis: 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2, 4-5-1, 3-4-3.
+  - 5 estilos de jogo pré-definidos: Balanceado, Posse de bola, Contra-ataque, Pressão alta, Defensivo — cada um ajusta automaticamente pressão, linha defensiva, largura e verticalidade.
+  - Parâmetros táticos individuais ajustáveis (0-100%): Pressão, Linha Defensiva, Largura, Verticalidade — salvos no `PlayerPrefs` e aplicados ao time do usuário.
+  - Integração total com `MatchSession.Begin`: a formação e o estilo escolhidos definem os slots posicionais e os parâmetros táticos do time controlado pelo jogador.
+
+- **Correções e melhorias no Android/Windows build (`Packages/manifest.json`):**
+  - Módulos nativos da Unity 2022.3 restaurados no manifest (áudio, animação, partículas, vídeo, física, UI, UnityWebRequest, AI, AndroidJNI, etc.) para builds Android funcionais.
+  - Removidos assets URP 17 incompatíveis (`UniversalRenderPipelineGlobalSettings.asset`, `DefaultVolumeProfile.asset`) que causavam erros no URP 14.
+  - Workflow `android-release.yml` e `windows-release.yml` com `unityVersion: 2022.3.60f1` explícito.
+
 ## [1.13.1] — 2026-12-09
 
 - **Correção dos builds Android e Windows no Unity 2022.3 LTS:**

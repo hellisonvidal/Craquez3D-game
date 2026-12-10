@@ -393,6 +393,12 @@ namespace Craquez
                     });
                     items.Add(new Item { label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
+                    items.Add(new Item { section = "TÁTICA", label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
+                    items.Add(new Item { label = "Estilo de Jogo", tipo = Tipo.Lista, value = () => GameSettings.EstiloUsuario.ToString(), change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5) });
+                    items.Add(new Item { label = "Pressão", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%", change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { label = "Linha Defensiva", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%", change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { label = "Largura", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%", change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f) });
+                    items.Add(new Item { label = "Verticalidade", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%", change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { label = "INICIAR JOGO-TREINO", tipo = Tipo.Botao, activate = StartMatch });
                     items.Add(new Item { label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
                     break;
@@ -433,6 +439,42 @@ namespace Craquez
                             section = "JOGABILIDADE", label = "Assistência de Passe", tipo = Tipo.Lista,
                             value = () => GameSettings.AssistenciaPasse == TipoAssistenciaPasse.Manual ? "Manual" : (GameSettings.AssistenciaPasse == TipoAssistenciaPasse.SemiAssistido ? "Semi-Assistido" : "Assistido"),
                             change = d => GameSettings.AssistenciaPasse = (TipoAssistenciaPasse)(((int)GameSettings.AssistenciaPasse + d + 3) % 3)
+                        });
+                        items.Add(new Item
+                        {
+                            section = "TÁTICA", label = "Formação", tipo = Tipo.Lista,
+                            value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"),
+                            change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7)
+                        });
+                        items.Add(new Item
+                        {
+                            label = "Estilo de Jogo", tipo = Tipo.Lista,
+                            value = () => GameSettings.EstiloUsuario.ToString(),
+                            change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5)
+                        });
+                        items.Add(new Item
+                        {
+                            label = "Pressão", tipo = Tipo.Lista,
+                            value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%",
+                            change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f)
+                        });
+                        items.Add(new Item
+                        {
+                            label = "Linha Defensiva", tipo = Tipo.Lista,
+                            value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%",
+                            change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f)
+                        });
+                        items.Add(new Item
+                        {
+                            label = "Largura", tipo = Tipo.Lista,
+                            value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%",
+                            change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f)
+                        });
+                        items.Add(new Item
+                        {
+                            label = "Verticalidade", tipo = Tipo.Lista,
+                            value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%",
+                            change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f)
                         });
                     }
                     items.Add(new Item

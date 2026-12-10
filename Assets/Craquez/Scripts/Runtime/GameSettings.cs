@@ -22,6 +22,12 @@ namespace Craquez
 
     public enum TipoAssistenciaPasse { Manual = 0, SemiAssistido = 1, Assistido = 2 }
 
+    /// <summary>Formações táticas disponíveis.</summary>
+    public enum Formacao { _442 = 0, _433 = 1, _4231 = 2, _352 = 3, _532 = 4, _451 = 5, _343 = 6 }
+
+    /// <summary>Estilo de jogo do time.</summary>
+    public enum EstiloJogo { Balanceado = 0, Posse = 1, ContraAtaque = 2, PressaoAlta = 3, Defensivo = 4 }
+
     /// <summary>Configurações do jogador, salvas no aparelho (PlayerPrefs).</summary>
     public static class GameSettings
     {
@@ -30,7 +36,9 @@ namespace Craquez
                      KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
                      KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
-                     KPasseAssist = "craquez.passeAssist";
+                     KPasseAssist = "craquez.passeAssist",
+                     KFormacao = "craquez.formacao", KEstilo = "craquez.estilo",
+                     KPressao = "craquez.pressao", KLinhaDef = "craquez.linhaDef", KLargura = "craquez.largura", KVertical = "craquez.vertical";
 
         public static ModoJoystick Joystick
         {
@@ -101,6 +109,48 @@ namespace Craquez
         {
             get { return (TipoAssistenciaPasse)Mathf.Clamp(PlayerPrefs.GetInt(KPasseAssist, 1), 0, 2); }
             set { PlayerPrefs.SetInt(KPasseAssist, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Formação do time do usuário (padrão 4-4-2).</summary>
+        public static Formacao FormacaoUsuario
+        {
+            get { return (Formacao)Mathf.Clamp(PlayerPrefs.GetInt(KFormacao, 0), 0, 6); }
+            set { PlayerPrefs.SetInt(KFormacao, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Estilo de jogo do time do usuário (padrão Balanceado).</summary>
+        public static EstiloJogo EstiloUsuario
+        {
+            get { return (EstiloJogo)Mathf.Clamp(PlayerPrefs.GetInt(KEstilo, 0), 0, 4); }
+            set { PlayerPrefs.SetInt(KEstilo, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Pressão do time (0..1).</summary>
+        public static float PressaoUsuario
+        {
+            get { return Mathf.Clamp01(PlayerPrefs.GetFloat(KPressao, 0.6f)); }
+            set { PlayerPrefs.SetFloat(KPressao, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Linha defensiva (0..1).</summary>
+        public static float LinhaDefensivaUsuario
+        {
+            get { return Mathf.Clamp01(PlayerPrefs.GetFloat(KLinhaDef, 0.55f)); }
+            set { PlayerPrefs.SetFloat(KLinhaDef, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Largura do time (0..1).</summary>
+        public static float LarguraUsuario
+        {
+            get { return Mathf.Clamp01(PlayerPrefs.GetFloat(KLargura, 0.85f)); }
+            set { PlayerPrefs.SetFloat(KLargura, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Verticalidade do time (0..1).</summary>
+        public static float VerticalidadeUsuario
+        {
+            get { return Mathf.Clamp01(PlayerPrefs.GetFloat(KVertical, 0.55f)); }
+            set { PlayerPrefs.SetFloat(KVertical, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
         }
 
         public static LayoutControle Layout
