@@ -26,9 +26,6 @@
     "com.unity.modules.director": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0",
-    "com.unity.modules.tetgen": "1.0.0",
-    "com.unity.modules.timelinefoundation": "1.0.0",
-    "com.unity.modules.vectorgraphics": "1.0.0",
     "com.unity.modules.xr": "1.0.0"
   }
 }
