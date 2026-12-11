@@ -98,6 +98,9 @@ namespace Craquez
         public IList<RefereeAgent> Referees { get { return referees; } }
 
         int userTeam;
+        readonly AdaptiveAI adaptive = new AdaptiveAI();
+        float adaptiveStrength, adaptiveNext;
+        float[] adaptiveBase; // pressao, linhaDefensiva, largura originais da IA
         Transform savedRigPlayer, savedRigKeeper;
         int kickoffTeamFirstHalf;
         float phaseTime;
@@ -162,7 +165,7 @@ namespace Craquez
         }
 
         /// <summary>Começa uma partida. userTeamIndex: 0 = Craquez FC, 1 = Atlético Celeste.</summary>
-        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade)
+        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade, int dificuldadeAjuste = DifficultyProfile.AjustePadrao)
         {
             if (Active) Teardown();
             savedRigPlayer = cameraRig.player;
@@ -188,7 +191,10 @@ namespace Craquez
             weather.Apply(clima);
             foreach (var go in trainingObjects) if (go != null) go.SetActive(false);
 
-            float aiSkill = dificuldade == 0 ? 1.35f : (dificuldade == 1 ? 1f : 0.8f);
+            float aiSkill = DifficultyProfile.Habilidade(dificuldade, dificuldadeAjuste);
+            adaptive.Reiniciar();
+            adaptiveStrength = DifficultyProfile.ForcaAdaptacao(dificuldade, dificuldadeAjuste);
+            adaptiveNext = 45f; adaptiveBase = null;
             var rng = new System.Random(Random.Range(0, int.MaxValue));
             string[] forms = Formacoes.Nomes;
 
@@ -251,7 +257,7 @@ namespace Craquez
             {
                 Times[i].humano = i == userTeam;
                 Times[i].habilidade = i == userTeam ? 1f : aiSkill;
-                SpawnTeam(Times[i], rng, i == userTeam ? 0.68f : Mathf.Lerp(0.6f, 0.76f, (2f - aiSkill) / 1.2f));
+                SpawnTeam(Times[i], rng, i == userTeam ? 0.68f : DifficultyProfile.QualidadeElenco(aiSkill));
             }
             SpawnReferees();
 
@@ -1258,6 +1264,7 @@ namespace Craquez
                     Clock += dt;
                     TrackPossessionTime(dt);
                     UpdateIFABRules(dt);
+                    UpdateAdaptiveAI(dt);
                     if (Phase == Fase.Jogo) CheckBallOut();
                     if (Phase == Fase.Jogo) CheckClock();
                     break;
@@ -1722,6 +1729,7 @@ namespace Craquez
         {
             LastPassFrom = from;
             LastPassTo = to;
+            if (from != null && from.time != null && from.time.humano) adaptive.RegistrarPasse(Vector3.Distance(Flat(from.Pos), Flat(target)));
             if (to != null)
             {
                 to.expectingPassUntil = Time.time + 2.6f;
@@ -1741,6 +1749,7 @@ namespace Craquez
             if (d > 38f || v.magnitude < 11f) return;
             if (Vector3.Dot(Flat(v).normalized, toGoal / d) < 0.82f) return;
             kicker.time.chutes++;
+            if (kicker.time.humano) adaptive.RegistrarFinalizacao(d);
             shotBy = kicker;
             shotAt = Time.time;
         }
@@ -3232,6 +3241,24 @@ namespace Craquez
                 if (att.Fwd(d.Pos) > fwd + 0.8f) defendersAhead++;
             }
             return defendersAhead == 0;
+        }
+
+        /// <summary>IA adaptativa: observa o estilo do usuário e ajusta levemente a tática do adversário a cada 45 s.</summary>
+        void UpdateAdaptiveAI(float dt)
+        {
+            if (adaptiveStrength <= 0f || Times == null || Times.Length < 2) return;
+            var user = Times[userTeam];
+            var ai = Times[1 - userTeam];
+            if (user == null || ai == null) return;
+            adaptive.RegistrarPosse(Owner != null && Owner.time == user, dt, Owner != null ? Mathf.Abs(Owner.Pos.z) : 0f, Arena.HalfWidth);
+            adaptiveNext -= dt;
+            if (adaptiveNext > 0f) return;
+            adaptiveNext = 45f;
+            if (adaptiveBase == null) adaptiveBase = new[] { ai.pressao, ai.linhaDefensiva, ai.largura };
+            var s = adaptive.Sugerir(adaptiveStrength);
+            ai.pressao = Mathf.Clamp01(adaptiveBase[0] + s.pressao);
+            ai.linhaDefensiva = Mathf.Clamp01(adaptiveBase[1] + s.linhaDefensiva);
+            ai.largura = Mathf.Clamp01(adaptiveBase[2] + s.largura);
         }
 
         void UpdateIFABRules(float dt)

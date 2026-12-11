@@ -33,7 +33,7 @@ namespace Craquez
     {
         const string KLayout = "craquez.layout.efootball", KCam = "craquez.camera", KQual = "craquez.qualidade",
                      KVol = "craquez.volume", KPapel = "craquez.papel", KVib = "craquez.vibracao", KInv = "craquez.inverterX",
-                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade",
+                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
                      KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
                      KPasseAssist = "craquez.passeAssist",
@@ -83,11 +83,18 @@ namespace Craquez
             set { PlayerPrefs.SetInt(KTempo, Mathf.Clamp(value, 0, DuracoesTempo.Length - 1)); PlayerPrefs.Save(); }
         }
 
-        /// <summary>0 = Amador, 1 = Profissional, 2 = Lenda (IA adversária).</summary>
+        /// <summary>0 = Amador, 1 = Profissional, 2 = Lenda, 3 = Lendário, 4 = Ajustável (IA adversária).</summary>
         public static int Dificuldade
         {
-            get { return Mathf.Clamp(PlayerPrefs.GetInt(KDif, 1), 0, 2); }
-            set { PlayerPrefs.SetInt(KDif, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
+            get { return DifficultyProfile.ClampNivel(PlayerPrefs.GetInt(KDif, 1)); }
+            set { PlayerPrefs.SetInt(KDif, DifficultyProfile.ClampNivel(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Nível 0..10 usado quando a dificuldade é "Ajustável".</summary>
+        public static int DificuldadeAjuste
+        {
+            get { return DifficultyProfile.ClampAjuste(PlayerPrefs.GetInt(KDifAjuste, DifficultyProfile.AjustePadrao)); }
+            set { PlayerPrefs.SetInt(KDifAjuste, DifficultyProfile.ClampAjuste(value)); PlayerPrefs.Save(); }
         }
 
         /// <summary>Índice em CameraRig.ModosPartida.</summary>

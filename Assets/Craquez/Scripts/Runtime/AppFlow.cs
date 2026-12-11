@@ -51,7 +51,7 @@ namespace Craquez
         readonly List<Item> items = new List<Item>();
         bool usingPointer;
         bool inMatch;
-        static readonly string[] Dificuldades = { "Amador", "Profissional", "Lenda" };
+        static readonly string[] Dificuldades = DifficultyProfile.Nomes;
         static readonly string[] TimesNomes = { "Craquez FC", "Atlético Celeste" };
 
         // altura (fração da tela) onde o texto aparece, logo abaixo do logo no último quadro do vídeo
@@ -169,7 +169,7 @@ namespace Craquez
             inMatch = true;
             Go(Tela.Jogando);
             session.SetPaused(false);
-            match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade);
+            match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste);
         }
 
         void ExitMatch()
@@ -384,7 +384,8 @@ namespace Craquez
                         label = "Duração", tipo = Tipo.Lista, value = () => "2 x " + GameSettings.DuracoesTempo[GameSettings.DuracaoTempo] + " min",
                         change = d => GameSettings.DuracaoTempo = (GameSettings.DuracaoTempo + d + GameSettings.DuracoesTempo.Length) % GameSettings.DuracoesTempo.Length
                     });
-                    items.Add(new Item { label = "Dificuldade", tipo = Tipo.Lista, value = () => Dificuldades[GameSettings.Dificuldade], change = d => GameSettings.Dificuldade = (GameSettings.Dificuldade + d + 3) % 3 });
+                    items.Add(new Item { label = "Dificuldade", tipo = Tipo.Lista, value = () => DifficultyProfile.Rotulo(GameSettings.Dificuldade, GameSettings.DificuldadeAjuste), change = d => GameSettings.Dificuldade = (GameSettings.Dificuldade + d + Dificuldades.Length) % Dificuldades.Length });
+                    items.Add(new Item { label = "Nível ajustável", tipo = Tipo.Lista, value = () => GameSettings.DificuldadeAjuste + " / " + DifficultyProfile.AjusteMax + (GameSettings.Dificuldade == DifficultyProfile.Ajustavel ? "" : "  (só no modo Ajustável)"), change = d => GameSettings.DificuldadeAjuste += d });
                     items.Add(new Item
                     {
                         label = "Câmera", tipo = Tipo.Lista,

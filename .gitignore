@@ -27,3 +27,5 @@ crashlytics-build.properties
 
 __pycache__/
 *.pyc
+tests/**/bin/
+tests/**/obj/

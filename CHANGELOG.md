@@ -2,6 +2,11 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [Não lançado]
+
+- **Dificuldade fina e IA adaptativa (`DifficultyProfile`, `AdaptiveAI`, `MatchSession`, `GameSettings`, `AppFlow`):** novos níveis **Lendário** e **Ajustável** (slider 0–10) além de Amador/Profissional/Lenda. A IA adversária observa o estilo do usuário (bolas longas, jogo pelas pontas, posse, chutes de longe) e ajusta pressão, linha defensiva e largura a cada 45 s, com intensidade conforme o nível.
+- **Testes automatizados (`tests/Craquez.Tests`, `.github/workflows/testes.yml`):** lógica pura em `Assets/Craquez/Scripts/Runtime/Core` (sem `UnityEngine`) testada com xunit via `dotnet test`.
+
 ## [1.14.0] — 2026-12-09
 
 - **Sistema de manutenção tática completo nas configurações (`GameSettings.cs`, `AppFlow.cs`, `MatchSession.cs`):**

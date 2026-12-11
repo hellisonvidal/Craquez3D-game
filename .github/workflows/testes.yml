@@ -1,0 +1,17 @@
+name: Testes (lógica pura)
+
+on:
+  push:
+    paths: ['Assets/Craquez/Scripts/Runtime/Core/**', 'tests/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test tests/Craquez.Tests/Craquez.Tests.csproj
