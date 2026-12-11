@@ -269,7 +269,6 @@ namespace Craquez
             {
                 t = (TipoChute)esc.tipo; sMult = esc.velocidade; spMult = esc.efeito; eMult = esc.erro;
                 if (esc.especial == EspecialChute.Chapeu) power = Mathf.Clamp(power, 0.5f, 0.7f);
-                if (esc.especial != EspecialChute.Frio1x1 && !Humano && time != null && time.humano) m.Show(ShotChooser.Rotulo(esc.especial) + "  " + Rotulo, UiKit.Yellow, 1.6f);
             }
             if (pc.AIShoot(t, power, z, sMult, spMult, eMult))
             {
