@@ -169,7 +169,7 @@ namespace Craquez
         }
 
         /// <summary>Começa uma partida. userTeamIndex: 0 = Craquez FC, 1 = Atlético Celeste.</summary>
-        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade, int dificuldadeAjuste = DifficultyProfile.AjustePadrao)
+        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade, int dificuldadeAjuste = DifficultyProfile.AjustePadrao, int clubeUsuarioId = 0, int clubeAdversarioId = 0)
         {
             if (Active) Teardown();
             savedRigPlayer = cameraRig.player;
@@ -201,7 +201,6 @@ namespace Craquez
             adaptiveStrength = DifficultyProfile.ForcaAdaptacao(dificuldade, dificuldadeAjuste);
             adaptiveNext = 45f; adaptiveBase = null;
             var rng = new System.Random(Random.Range(0, int.MaxValue));
-            string[] forms = Formacoes.Nomes;
 
             // Aplicar configurações táticas do usuário
             string userFormacao = GameSettings.FormacaoUsuario.ToString().Replace("_", "-");
@@ -235,32 +234,46 @@ namespace Craquez
                     break;
             }
 
+            // clubes da partida (catálogo de 32 times): o usuário escolhe o seu; o adversário é fixo ou sorteado
+            var clubUser = TeamCatalog.Obter(clubeUsuarioId > 0 ? clubeUsuarioId : GameSettings.ClubeUsuario);
+            int advId = clubeAdversarioId > 0 ? clubeAdversarioId : GameSettings.ClubeAdversario;
+            if (advId <= 0 || advId == clubUser.id)
+            {
+                do { advId = Random.Range(1, TeamCatalog.Quantidade + 1); } while (advId == clubUser.id);
+            }
+            var clubOpp = TeamCatalog.Obter(advId);
+            var clubHome = userTeam == 0 ? clubUser : clubOpp;
+            var clubAway = userTeam == 0 ? clubOpp : clubUser;
+
             Times = new[]
             {
                 new TimeInfo
                 {
-                    nome = "Craquez FC", sigla = "CRQ", cor = new Color(0.12f, 0.31f, 0.82f), corSecundaria = new Color(0.95f, 0.95f, 0.95f),
-                    indice = 0, attackDir = 1f, formacao = userTeam == 0 ? userFormacao : forms[rng.Next(forms.Length)],
-                    pressao = userTeam == 0 ? userPressao : 0.6f,
-                    linhaDefensiva = userTeam == 0 ? userLinhaDef : 0.55f,
-                    largura = userTeam == 0 ? userLargura : 0.85f,
-                    verticalidade = userTeam == 0 ? userVertical : 0.55f,
+                    nome = clubHome.nome, sigla = clubHome.sigla, cor = TeamBridge.ToColor(clubHome.casa.principal), corSecundaria = TeamBridge.ToColor(clubHome.casa.secundaria),
+                    club = clubHome,
+                    indice = 0, attackDir = 1f, formacao = userTeam == 0 ? userFormacao : clubHome.formacao,
+                    pressao = userTeam == 0 ? userPressao : clubHome.pressao,
+                    linhaDefensiva = userTeam == 0 ? userLinhaDef : clubHome.linhaDefensiva,
+                    largura = userTeam == 0 ? userLargura : clubHome.largura,
+                    verticalidade = userTeam == 0 ? userVertical : clubHome.verticalidade,
                     kitA = kitA_Casa, kitB = kitB_Casa, kitGoleiro = kitB_GoleiroCasa, goleiroModeloA = false
                 },
                 new TimeInfo
                 {
-                    nome = "Atlético Celeste", sigla = "ATC", cor = new Color(0.36f, 0.72f, 0.91f), corSecundaria = new Color(0.95f, 0.95f, 0.95f),
-                    indice = 1, attackDir = -1f, formacao = userTeam == 1 ? userFormacao : forms[rng.Next(forms.Length)],
-                    pressao = userTeam == 1 ? userPressao : 0.45f,
-                    linhaDefensiva = userTeam == 1 ? userLinhaDef : 0.45f,
-                    largura = userTeam == 1 ? userLargura : 0.9f,
-                    verticalidade = userTeam == 1 ? userVertical : 0.45f,
+                    nome = clubAway.nome, sigla = clubAway.sigla, cor = TeamBridge.ToColor(clubAway.casa.principal), corSecundaria = TeamBridge.ToColor(clubAway.casa.secundaria),
+                    club = clubAway,
+                    indice = 1, attackDir = -1f, formacao = userTeam == 1 ? userFormacao : clubAway.formacao,
+                    pressao = userTeam == 1 ? userPressao : clubAway.pressao,
+                    linhaDefensiva = userTeam == 1 ? userLinhaDef : clubAway.linhaDefensiva,
+                    largura = userTeam == 1 ? userLargura : clubAway.largura,
+                    verticalidade = userTeam == 1 ? userVertical : clubAway.verticalidade,
                     kitA = kitA_Visitante, kitB = kitB_Visitante, kitGoleiro = kitA_GoleiroVisitante, goleiroModeloA = false
                 }
             };
             for (int i = 0; i < 2; i++)
             {
                 Times[i].humano = i == userTeam;
+                Times[i].elenco = SquadGenerator.Gerar(Times[i].club);
                 Times[i].habilidade = i == userTeam ? 1f : aiSkill;
                 SpawnTeam(Times[i], rng, i == userTeam ? 0.68f : DifficultyProfile.QualidadeElenco(aiSkill));
             }
@@ -299,7 +312,9 @@ namespace Craquez
             if (gkPrefab == null) gkPrefab = keeperPrefab;
             var gkGo = Instantiate(gkPrefab, t.OwnGoal + t.Forward * 1.2f, Quaternion.LookRotation(t.Forward));
             spawned.Add(gkGo);
-            var gkAtr = GeradorJogador.Atributos(Funcao.Zagueiro, rng, nivel);
+            float ajusteNivel = t.humano ? 0f : (nivel - 0.68f) * 0.6f; // dificuldade só mexe no elenco da IA
+            var gkData = PegarDoElenco(t, Posicao.Goleiro);
+            var gkAtr = gkData != null ? TeamBridge.ToAtributos(gkData.atr, ajusteNivel) : GeradorJogador.Atributos(Funcao.Zagueiro, rng, nivel);
             if (rostosGoleiroPartida == null || rostosGoleiroPartida.Count == 0)
                 rostosGoleiroPartida = PlayerLook.Embaralhar("Goleiro", rng, true); // lista única: os dois goleiros nunca repetem o mesmo rosto
             var gkLook = PlayerLook.Sortear(Funcao.Goleiro, !t.goleiroModeloA, 0, gkAtr, rng);
@@ -322,11 +337,12 @@ namespace Craquez
             gkInfo.gk = gk;
             gkInfo.time = t;
             gkInfo.numero = 1;
-            gkInfo.nome = NomesBR.Gerar(rng, used);
+            gkInfo.nome = gkData != null ? gkData.nome : NomesBR.Gerar(rng, used);
+            if (gkData != null) used.Add(gkInfo.nome);
             gkInfo.funcao = Funcao.Goleiro;
             gkInfo.atr = gkAtr;
             gkInfo.aparencia = gkLook;
-            gkInfo.men = GeradorJogador.Mentalidade(Funcao.Zagueiro, rng);
+            gkInfo.men = gkData != null ? TeamBridge.ToMentalidade(gkData.men) : GeradorJogador.Mentalidade(Funcao.Zagueiro, rng);
             gkInfo.modeloB = !t.goleiroModeloA;
             gkGo.name = t.sigla + " 1 " + gkInfo.nome;
             t.goleiro = gk;
@@ -342,7 +358,8 @@ namespace Craquez
                 var go = Instantiate(prefab, pos, Quaternion.LookRotation(t.Forward));
                 spawned.Add(go);
                 // aparência própria: pele/cabelo, altura, porte, peso e penteado
-                var atr = GeradorJogador.Atributos(slots[i].funcao, rng, nivel);
+                var pd = PegarDoElenco(t, (Posicao)(int)slots[i].funcao);
+                var atr = pd != null ? TeamBridge.ToAtributos(pd.atr, ajusteNivel) : GeradorJogador.Atributos(slots[i].funcao, rng, nivel);
                 // rosto (foto) próprio, sem repetir na partida; o tom de pele do corpo acompanha o rosto
                 if (rostosPartida == null || rostosPartida.Count == 0) rostosPartida = PlayerLook.Embaralhar("Jogador", rng, false);
                 PlayerLook.Rosto rosto = rostosPartida.Count > 0 ? rostosPartida[rostoIdx++ % rostosPartida.Count] : null;
@@ -368,10 +385,10 @@ namespace Craquez
                 mp.slot = slots[i];
                 mp.funcao = slots[i].funcao;
                 mp.numero = nums[i];
-                mp.nome = NomesBR.Gerar(rng, used);
+                mp.nome = pd != null ? pd.nome : NomesBR.Gerar(rng, used);
                 mp.atr = atr;
                 mp.aparencia = look;
-                mp.men = GeradorJogador.Mentalidade(mp.funcao, rng);
+                mp.men = pd != null ? TeamBridge.ToMentalidade(pd.men) : GeradorJogador.Mentalidade(mp.funcao, rng);
                 mp.modeloB = b;
                 mp.ApplyPhysical();
                 go.name = t.sigla + " " + mp.numero + " " + mp.nome;
@@ -389,7 +406,8 @@ namespace Craquez
             for (int rIdx = 0; rIdx < funcoesReserva.Length; rIdx++)
             {
                 var rf = funcoesReserva[rIdx];
-                var rAtr = GeradorJogador.Atributos(rf, rng, nivel);
+                var rd = PegarDoElenco(t, (Posicao)(int)rf);
+                var rAtr = rd != null ? TeamBridge.ToAtributos(rd.atr, ajusteNivel) : GeradorJogador.Atributos(rf, rng, nivel);
                 if (rostosPartida == null || rostosPartida.Count == 0) rostosPartida = PlayerLook.Embaralhar("Jogador", rng, false);
                 PlayerLook.Rosto rRosto = rostosPartida.Count > 0 ? rostosPartida[rostoIdx++ % rostosPartida.Count] : null;
                 int rVis = rRosto != null ? rRosto.visual : visA[ia++ % PlayerLook.Visuais];
@@ -399,14 +417,29 @@ namespace Craquez
                 t.reservas.Add(new ReservaInfo
                 {
                     numero = 12 + rIdx,
-                    nome = NomesBR.Gerar(rng, used),
+                    nome = rd != null ? rd.nome : NomesBR.Gerar(rng, used),
                     funcao = rf,
                     atr = rAtr,
-                    men = GeradorJogador.Mentalidade(rf, rng),
+                    men = rd != null ? TeamBridge.ToMentalidade(rd.men) : GeradorJogador.Mentalidade(rf, rng),
                     aparencia = rLook,
                     visual = rVis
                 });
             }
+        }
+
+        /// <summary>Próximo jogador ainda não escalado do elenco do clube para a posição (ou o mais próximo disponível).</summary>
+        static PlayerData PegarDoElenco(TimeInfo t, Posicao pos)
+        {
+            if (t.elenco == null) return null;
+            PlayerData melhor = null;
+            foreach (var p in t.elenco)
+            {
+                if (t.elencoUsado.Contains(p)) continue;
+                if (p.posicao == pos) { melhor = p; break; }
+                if (melhor == null && p.posicao != Posicao.Goleiro && pos != Posicao.Goleiro) melhor = p;
+            }
+            if (melhor != null) t.elencoUsado.Add(melhor);
+            return melhor;
         }
 
         void SpawnReferees()

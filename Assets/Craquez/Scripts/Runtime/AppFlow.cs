@@ -52,7 +52,6 @@ namespace Craquez
         bool usingPointer;
         bool inMatch;
         static readonly string[] Dificuldades = DifficultyProfile.Nomes;
-        static readonly string[] TimesNomes = { "Craquez FC", "Atlético Celeste" };
 
         // altura (fração da tela) onde o texto aparece, logo abaixo do logo no último quadro do vídeo
         const float LogoTextY = 0.72f;
@@ -169,7 +168,7 @@ namespace Craquez
             inMatch = true;
             Go(Tela.Jogando);
             session.SetPaused(false);
-            match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste);
+            match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario);
         }
 
         void ExitMatch()
@@ -378,7 +377,20 @@ namespace Craquez
                         section = "PARTIDA", label = "Clima", tipo = Tipo.Lista, value = () => Climas[climaSel],
                         change = d => SetClima((climaSel + d + 4) % 4)
                     });
-                    items.Add(new Item { label = "Seu time", tipo = Tipo.Lista, value = () => TimesNomes[GameSettings.TimeUsuario], change = d => GameSettings.TimeUsuario = 1 - GameSettings.TimeUsuario });
+                    items.Add(new Item
+                    {
+                        label = "Seu clube", tipo = Tipo.Lista,
+                        value = () => TeamBridge.Resumo(TeamCatalog.Obter(GameSettings.ClubeUsuario)),
+                        change = d => GameSettings.ClubeUsuario = TeamCatalog.Ciclar(GameSettings.ClubeUsuario, d),
+                        desc = TeamBridge.Detalhe(TeamCatalog.Obter(GameSettings.ClubeUsuario))
+                    });
+                    items.Add(new Item
+                    {
+                        label = "Adversário", tipo = Tipo.Lista,
+                        value = () => GameSettings.ClubeAdversario == 0 ? "Sorteado" : TeamBridge.Resumo(TeamCatalog.Obter(GameSettings.ClubeAdversario)),
+                        change = d => GameSettings.ClubeAdversario = ((GameSettings.ClubeAdversario + d) % (TeamCatalog.Quantidade + 1) + TeamCatalog.Quantidade + 1) % (TeamCatalog.Quantidade + 1)
+                    });
+                    items.Add(new Item { label = "Mando de campo", tipo = Tipo.Lista, value = () => GameSettings.TimeUsuario == 0 ? "Em casa" : "Fora de casa", change = d => GameSettings.TimeUsuario = 1 - GameSettings.TimeUsuario });
                     items.Add(new Item
                     {
                         label = "Duração", tipo = Tipo.Lista, value = () => "2 x " + GameSettings.DuracoesTempo[GameSettings.DuracaoTempo] + " min",

@@ -33,7 +33,7 @@ namespace Craquez
     {
         const string KLayout = "craquez.layout.efootball", KCam = "craquez.camera", KQual = "craquez.qualidade",
                      KVol = "craquez.volume", KPapel = "craquez.papel", KVib = "craquez.vibracao", KInv = "craquez.inverterX",
-                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste", KVar = "craquez.var",
+                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste", KVar = "craquez.var", KClube = "craquez.clube", KAdversario = "craquez.adversario",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
                      KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
                      KPasseAssist = "craquez.passeAssist",
@@ -111,11 +111,25 @@ namespace Craquez
             set { PlayerPrefs.SetInt(KCamPartida, value); PlayerPrefs.Save(); }
         }
 
-        /// <summary>0 = Craquez FC (casa), 1 = Atlético Celeste (visitante).</summary>
+        /// <summary>Mando de campo do usuário: 0 = joga em casa (mandante), 1 = joga fora (visitante).</summary>
         public static int TimeUsuario
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt(KTime, 0), 0, 1); }
             set { PlayerPrefs.SetInt(KTime, Mathf.Clamp(value, 0, 1)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Clube do usuário (1..32, ver <see cref="TeamCatalog"/>).</summary>
+        public static int ClubeUsuario
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt(KClube, 1), 1, TeamCatalog.Quantidade); }
+            set { PlayerPrefs.SetInt(KClube, Mathf.Clamp(value, 1, TeamCatalog.Quantidade)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Clube adversário (1..32); 0 = sorteado a cada partida.</summary>
+        public static int ClubeAdversario
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt(KAdversario, 0), 0, TeamCatalog.Quantidade); }
+            set { PlayerPrefs.SetInt(KAdversario, Mathf.Clamp(value, 0, TeamCatalog.Quantidade)); PlayerPrefs.Save(); }
         }
 
         /// <summary>0 = Manual, 1 = Semi-Assistido, 2 = Assistido.</summary>

@@ -142,6 +142,9 @@ namespace Craquez
         [Tooltip("0..1")] public float pressao, linhaDefensiva, largura, verticalidade;
         public float habilidade = 1f;   // dificuldade: escala de reação/precisão da IA
         public Texture2D kitA, kitB, kitGoleiro;
+        public TeamData club;                              // identidade do clube (Core)
+        public System.Collections.Generic.List<PlayerData> elenco; // elenco fixo do clube
+        public HashSet<PlayerData> elencoUsado = new HashSet<PlayerData>();
         public bool goleiroModeloA;
 
         public readonly List<MatchPlayer> jogadores = new List<MatchPlayer>();
