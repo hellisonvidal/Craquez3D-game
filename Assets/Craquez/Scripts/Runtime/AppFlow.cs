@@ -386,6 +386,7 @@ namespace Craquez
                     });
                     items.Add(new Item { label = "Dificuldade", tipo = Tipo.Lista, value = () => DifficultyProfile.Rotulo(GameSettings.Dificuldade, GameSettings.DificuldadeAjuste), change = d => GameSettings.Dificuldade = (GameSettings.Dificuldade + d + Dificuldades.Length) % Dificuldades.Length });
                     items.Add(new Item { label = "Nível ajustável", tipo = Tipo.Lista, value = () => GameSettings.DificuldadeAjuste + " / " + DifficultyProfile.AjusteMax + (GameSettings.Dificuldade == DifficultyProfile.Ajustavel ? "" : "  (só no modo Ajustável)"), change = d => GameSettings.DificuldadeAjuste += d });
+                    items.Add(new Item { label = "VAR", tipo = Tipo.Alternar, on = () => GameSettings.VarAtivo, change = d => GameSettings.VarAtivo = !GameSettings.VarAtivo });
                     items.Add(new Item
                     {
                         label = "Câmera", tipo = Tipo.Lista,

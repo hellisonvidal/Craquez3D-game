@@ -98,6 +98,10 @@ namespace Craquez
         public IList<RefereeAgent> Referees { get { return referees; } }
 
         int userTeam;
+        readonly List<VarIncident> varIncidents = new List<VarIncident>();
+        readonly Dictionary<int, MatchPlayer[]> varPlayers = new Dictionary<int, MatchPlayer[]>(); // id -> {infrator, vítima}
+        readonly Dictionary<int, Vector3> varSpots = new Dictionary<int, Vector3>();
+        int varNextId;
         readonly AdaptiveAI adaptive = new AdaptiveAI();
         float adaptiveStrength, adaptiveNext;
         float[] adaptiveBase; // pressao, linhaDefensiva, largura originais da IA
@@ -193,6 +197,7 @@ namespace Craquez
 
             float aiSkill = DifficultyProfile.Habilidade(dificuldade, dificuldadeAjuste);
             adaptive.Reiniciar();
+            ClearVar();
             adaptiveStrength = DifficultyProfile.ForcaAdaptacao(dificuldade, dificuldadeAjuste);
             adaptiveNext = 45f; adaptiveBase = null;
             var rng = new System.Random(Random.Range(0, int.MaxValue));
@@ -1889,6 +1894,7 @@ namespace Craquez
 
         void Goal(TimeInfo scoringTeam)
         {
+            if (TryVarDisallowGoal(scoringTeam)) return;
             advUntil = -1f;
             FlushPendingAdvantageCard(false);
             restartNoSecondTouchPlayer = null;
@@ -2088,6 +2094,7 @@ namespace Craquez
             if (ball != null && ball.IsHeld) ball.Release();
             advUntil = -1f;
             FlushPendingAdvantageCard(true);
+            ClearVar();
             restartNoSecondTouchPlayer = null;
             indirectNeedsSecondTouch = false;
             ClearBackPassRestriction();
@@ -2929,6 +2936,7 @@ namespace Craquez
             }
             if (Random.value > seen)
             {
+                RecordVarIncident(offender, victim, at, severity);
                 if (victim.pc != null && victim.pc.aiControlled && Random.value < 0.6f) victim.pc.Play("Reclamar", 0.2f);
                 return;
             }
@@ -3243,6 +3251,76 @@ namespace Craquez
             return defendersAhead == 0;
         }
 
+        // ============================================================ VAR
+
+        void ClearVar() { varIncidents.Clear(); varPlayers.Clear(); varSpots.Clear(); }
+
+        void RecordVarIncident(MatchPlayer offender, MatchPlayer victim, Vector3 at, float severity)
+        {
+            if (!GameSettings.VarAtivo || offender == null || victim == null || Times == null) return;
+            VarReview.Limpar(varIncidents, Time.time);
+            int id = ++varNextId;
+            varIncidents.Add(new VarIncident
+            {
+                tempo = Time.time, timeInfrator = offender.time == Times[0] ? 0 : 1,
+                naArea = InPenaltyArea(at, offender.time), gravidade = severity, id = id
+            });
+            varPlayers[id] = new[] { offender, victim };
+            varSpots[id] = Flat(at);
+        }
+
+        /// <summary>VAR no gol: se o time que marcou cometeu uma falta não vista pouco antes, anula e dá falta ao adversário.</summary>
+        bool TryVarDisallowGoal(TimeInfo scoringTeam)
+        {
+            if (!GameSettings.VarAtivo || varIncidents.Count == 0) return false;
+            int idx = VarReview.FaltaQueAnulaGol(varIncidents, Time.time, scoringTeam == Times[0] ? 0 : 1);
+            if (idx < 0) return false;
+            var inc = varIncidents[idx];
+            MatchPlayer[] pl; Vector3 spot;
+            if (!varPlayers.TryGetValue(inc.id, out pl) || !varSpots.TryGetValue(inc.id, out spot)) return false;
+            var offender = pl[0];
+            var victimTeam = OpponentOf(scoringTeam);
+            ClearVar();
+            if (offender != null && offender.time != null) offender.time.faltas++;
+            Whistle(1);
+            AddStoppageTime(0.75f);
+            Show("VAR  •  GOL ANULADO  •  falta de " + (offender != null ? offender.Rotulo : scoringTeam.sigla), UiKit.Yellow, 3.2f);
+            StartRestart(TipoReinicio.Falta, victimTeam, spot, false, 2.0f);
+            return true;
+        }
+
+        /// <summary>VAR em jogo corrido: revisa pênalti não marcado ou vermelho direto não visto.</summary>
+        void UpdateVar()
+        {
+            if (!GameSettings.VarAtivo || varIncidents.Count == 0 || Phase != Fase.Jogo) return;
+            VarReview.Limpar(varIncidents, Time.time);
+            int idx = VarReview.ProximoPendente(varIncidents, Time.time);
+            if (idx < 0) return;
+            var inc = varIncidents[idx];
+            var decisao = VarReview.Revisar(inc);
+            MatchPlayer[] pl; Vector3 spot;
+            if (!varPlayers.TryGetValue(inc.id, out pl) || !varSpots.TryGetValue(inc.id, out spot)) { varIncidents.RemoveAt(idx); return; }
+            var offender = pl[0]; var victim = pl[1];
+            ClearVar();
+            if (offender == null || victim == null || offender.expulso) return;
+            Whistle(1);
+            AddStoppageTime(0.75f);
+            offender.time.faltas++;
+            if (decisao == VarDecisao.Penalti)
+            {
+                Show("VAR  •  PÊNALTI!", UiKit.Red, 2.6f);
+                if (inc.gravidade >= VarReview.GravidadeVermelho) GiveCard(offender, true);
+                else if (inc.gravidade > 0.58f) GiveCard(offender, false);
+                StartRestart(TipoReinicio.Penalti, victim.time, offender.time.OwnGoal + offender.time.Forward * 11f, false, 2.5f);
+            }
+            else if (decisao == VarDecisao.VermelhoDireto)
+            {
+                Show("VAR  •  CARTÃO VERMELHO", UiKit.Red, 2.6f);
+                GiveCard(offender, true);
+                StartRestart(TipoReinicio.Falta, victim.time, spot, false, 1.5f);
+            }
+        }
+
         /// <summary>IA adaptativa: observa o estilo do usuário e ajusta levemente a tática do adversário a cada 45 s.</summary>
         void UpdateAdaptiveAI(float dt)
         {
@@ -3263,6 +3341,7 @@ namespace Craquez
 
         void UpdateIFABRules(float dt)
         {
+            UpdateVar();
             // 1) Regra 12 IFAB: janela real de Vantagem (~3 s) — se a vantagem não se concretizar, apita a falta original
             if (advUntil > 0f)
             {

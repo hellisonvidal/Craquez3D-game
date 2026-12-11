@@ -33,7 +33,7 @@ namespace Craquez
     {
         const string KLayout = "craquez.layout.efootball", KCam = "craquez.camera", KQual = "craquez.qualidade",
                      KVol = "craquez.volume", KPapel = "craquez.papel", KVib = "craquez.vibracao", KInv = "craquez.inverterX",
-                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste",
+                     KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste", KVar = "craquez.var",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
                      KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
                      KPasseAssist = "craquez.passeAssist",
@@ -88,6 +88,13 @@ namespace Craquez
         {
             get { return DifficultyProfile.ClampNivel(PlayerPrefs.GetInt(KDif, 1)); }
             set { PlayerPrefs.SetInt(KDif, DifficultyProfile.ClampNivel(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>VAR ligado (revisa gols com falta não vista, pênaltis e vermelhos diretos).</summary>
+        public static bool VarAtivo
+        {
+            get { return PlayerPrefs.GetInt(KVar, 1) == 1; }
+            set { PlayerPrefs.SetInt(KVar, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         /// <summary>Nível 0..10 usado quando a dificuldade é "Ajustável".</summary>
