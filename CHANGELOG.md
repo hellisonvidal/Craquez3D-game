@@ -6,6 +6,7 @@ Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão d
 
 - **Dificuldade fina e IA adaptativa (`DifficultyProfile`, `AdaptiveAI`, `MatchSession`, `GameSettings`, `AppFlow`):** novos níveis **Lendário** e **Ajustável** (slider 0–10) além de Amador/Profissional/Lenda. A IA adversária observa o estilo do usuário (bolas longas, jogo pelas pontas, posse, chutes de longe) e ajusta pressão, linha defensiva e largura a cada 45 s, com intensidade conforme o nível.
 - **VAR (`VarReview`, `MatchSession`, `GameSettings`, `AppFlow`):** faltas que o árbitro não viu ficam registradas. Se o time que marcou cometeu uma delas nos 12 s anteriores, o gol é **anulado** e o adversário cobra a falta. Pênaltis e vermelhos diretos não vistos são revistos em ~2,5 s. Opção **VAR** ligável no menu do jogo-treino.
+- **Habilidades por jogador e chutes especiais (`PlayerSkills`, `MatchPlayer`, `PlayerController`):** cada jogador ganha habilidades derivadas dos atributos (Trivela, Chapéu, Bomba, Voleio, Frieza, Fintas), mostradas no HUD. A IA usa **trivela** (efeito maior), **chapéu** (goleiro adiantado), **bomba** (longe, mais potente) e **frieza** (rasteiro preciso no 1x1).
 - **Testes automatizados (`tests/Craquez.Tests`, `.github/workflows/testes.yml`):** lógica pura em `Assets/Craquez/Scripts/Runtime/Core` (sem `UnityEngine`) testada com xunit via `dotnet test`.
 
 ## [1.14.0] — 2026-12-09

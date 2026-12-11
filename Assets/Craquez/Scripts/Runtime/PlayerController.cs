@@ -638,9 +638,13 @@ namespace Craquez
         }
 
         /// <summary>IA: finaliza na direção do gol atacado, mirando a coordenada lateral targetZ.</summary>
-        public bool AIShoot(TipoChute t, float power, float targetZ)
+        // modificadores de chute especial (consumidos no próximo ComputeShot)
+        float shotSpeedMult = 1f, shotSpinMult = 1f, shotErrMult = 1f, curErrMult = 1f;
+
+        public bool AIShoot(TipoChute t, float power, float targetZ, float speedMult = 1f, float spinMult = 1f, float errMult = 1f)
         {
             if (Busy || Charging || ball == null) return false;
+            shotSpeedMult = speedMult; shotSpinMult = spinMult; shotErrMult = errMult;
             kickType = t;
             kickPower = Mathf.Clamp01(power);
             kickAim = Vector2.zero;
@@ -1153,6 +1157,9 @@ namespace Craquez
 
         Vector3 ComputeShot(TipoChute t, float power, Vector2 aim, float offFoot, out Vector3 spin)
         {
+            float modSpeed = shotSpeedMult, modSpin = shotSpinMult;
+            curErrMult = shotErrMult;
+            shotSpeedMult = shotSpinMult = shotErrMult = 1f;
             Vector3 from = ball.Body.position;
             // força efetiva: um toque rápido já sai com ~40% (antes ~10%: chute "mascado") e a curva cresce rápido no começo
             float pw = Mathf.Lerp(0.4f, 1f, Mathf.Sqrt(Mathf.Clamp01(power)));
@@ -1207,7 +1214,7 @@ namespace Craquez
                 speed += 0.35f * Mathf.Max(0f, Vector3.Dot(velocity, flat0));
                 speed += 0.18f * Mathf.Max(0f, -Vector3.Dot(ballVelAtContact, flat0));
                 speed *= 1f - 0.25f * Mathf.Clamp01(offFoot / 0.85f);
-                speed = Mathf.Min(speed, 36f);
+                speed = Mathf.Min(speed * modSpeed, modSpeed > 1f ? 40f : 36f);
             }
 
             // Efeito Magnus determinístico
@@ -1233,6 +1240,7 @@ namespace Craquez
                 spin = backAxis * Mathf.Lerp(18f, 30f, power);
             }
 
+            spin *= modSpin;
             var wsx = WeatherSystem.Instance;
             float wetK = (wsx != null && wsx.P != null) ? Mathf.Lerp(1f, 0.78f, wsx.P.wetness) : 1f;
             spin = spin * wetK + Vector3.up * Random.Range(-1f, 1f) * offFoot * 24f;
@@ -1270,7 +1278,7 @@ namespace Craquez
             }
             if (aiControlled ? aiSprint : InputBridge.Sprint) sigma += 1.0f;
             sigma += velocity.magnitude * 0.08f + offFoot * 3.2f;
-            sigma *= accuracyScale;
+            sigma *= accuracyScale * curErrMult;
             var ws = WeatherSystem.Instance;
             if (ws != null) sigma += ws.Current == Clima.Tempestade ? 0.85f : (ws.Current == Clima.Chuva ? 0.35f : 0f);
 

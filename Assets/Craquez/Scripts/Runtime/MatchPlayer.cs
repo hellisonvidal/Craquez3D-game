@@ -27,6 +27,24 @@ namespace Craquez
         public bool modeloB;
         public Aparencia aparencia;
 
+        Habilidade habilidades; bool habilidadesPronto;
+        /// <summary>Habilidades especiais derivadas dos atributos e da mentalidade (calculadas uma vez).</summary>
+        public Habilidade Habilidades
+        {
+            get
+            {
+                if (!habilidadesPronto && atr != null && men != null)
+                {
+                    int seed = numero * 31;
+                    if (nome != null) foreach (char ch in nome) seed = seed * 17 + ch;
+                    bool ofensivo = funcao == Funcao.Atacante || funcao == Funcao.Ponta || funcao == Funcao.Meia || funcao == Funcao.MeiaAberto;
+                    habilidades = IsKeeper ? Habilidade.Nenhuma : PlayerSkills.Derivar(atr.finalizacao, atr.drible, atr.forca, men.criatividade, men.compostura, atr.cabeceio, ofensivo, seed);
+                    habilidadesPronto = true;
+                }
+                return habilidades;
+            }
+        }
+
         [Range(0f, 1f)] public float stamina = 1f;
         [Range(0f, 1f)] public float lesao;   // contusão: deixa o jogador mais lento até o fim
         public int amarelos;
@@ -241,7 +259,19 @@ namespace Craquez
             else if (dGoal > 18f && men.criatividade > 0.65f && Random.value < 0.5f) t = TipoChute.Colocado;
             else t = TipoChute.Forte;
             float power = Mathf.Clamp(0.45f + dGoal / 40f + Random.Range(-0.08f, 0.1f), 0.4f, 0.92f);
-            if (pc.AIShoot(t, power, z))
+
+            // chutes especiais por habilidade (trivela, chapéu, bomba, frieza)
+            float sMult = 1f, spMult = 1f, eMult = 1f;
+            var oppGk = m.OpponentOf(time).goleiro;
+            float gkOut = oppGk != null ? Mathf.Abs(Mathf.Abs(oppGk.transform.position.x) - Arena.HalfLength) : 0f;
+            var esc = ShotChooser.Escolher(new ContextoChute { distanciaGol = dGoal, goleiroAdiantado = gkOut, habilidades = Habilidades }, Random.value);
+            if (esc.usar)
+            {
+                t = (TipoChute)esc.tipo; sMult = esc.velocidade; spMult = esc.efeito; eMult = esc.erro;
+                if (esc.especial == EspecialChute.Chapeu) power = Mathf.Clamp(power, 0.5f, 0.7f);
+                if (esc.especial != EspecialChute.Frio1x1 && !Humano && time != null && time.humano) m.Show(ShotChooser.Rotulo(esc.especial) + "  " + Rotulo, UiKit.Yellow, 1.6f);
+            }
+            if (pc.AIShoot(t, power, z, sMult, spMult, eMult))
             {
                 Acao = "Finalizou";
                 m.NotifyShot(this);

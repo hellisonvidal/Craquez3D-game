@@ -200,7 +200,7 @@ namespace Craquez
             UiKit.Fill(new Rect(r.x, r.y + 12 * s, 6 * s, r.height - 24 * s), h.time.cor);
             UiKit.Text(new Rect(r.x + 20 * s, r.y + 6 * s, 80 * s, 50 * s), h.numero.ToString(), new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleLeft }, UiKit.Yellow, 2 * s);
             UiKit.Text(new Rect(r.x + 86 * s, r.y + 6 * s, r.width - 96 * s, 34 * s), h.nome.ToUpper(), ui.H2, Color.white, 1 * s);
-            string sub = GeradorJogador.NomeFuncao(h.funcao) + "  •  " + h.men.Perfil(h.funcao) + (h.lesao > 0f ? "  •  contundido" : "");
+            string sub = GeradorJogador.NomeFuncao(h.funcao) + "  •  " + h.men.Perfil(h.funcao) + (h.Habilidades != Habilidade.Nenhuma ? "  •  " + PlayerSkills.Rotulo(h.Habilidades) : "") + (h.lesao > 0f ? "  •  contundido" : "");
             UiKit.Text(new Rect(r.x + 86 * s, r.y + 38 * s, r.width - 96 * s, 26 * s), sub, ui.Tiny, UiKit.TextDim, 0f);
             if (h.aparencia != null)
                 UiKit.Text(new Rect(r.x + 86 * s, r.y + 62 * s, r.width - 96 * s, 24 * s), h.aparencia.Descricao(), new GUIStyle(ui.Tiny) { fontSize = ui.R(16) }, UiKit.A(UiKit.TextDim, 0.85f), 0f);
