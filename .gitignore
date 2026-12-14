@@ -29,3 +29,7 @@ __pycache__/
 *.pyc
 tests/**/bin/
 tests/**/obj/
+
+# projetos .NET fora do Unity (testes e ferramentas)
+!tests/**/*.csproj
+!tools/**/*.csproj
