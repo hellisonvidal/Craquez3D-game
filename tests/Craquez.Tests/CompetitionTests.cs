@@ -67,3 +67,53 @@ namespace Craquez.Tests
         }
     }
 }
+
+namespace Craquez.Tests
+{
+    public class CondicaoTests
+    {
+        static ResultadoJogador R(string n, int am = 0, bool exp = false, float les = 0f, float st = 0.6f)
+        { return new ResultadoJogador { nome = n, amarelos = am, expulso = exp, lesao = les, staminaFinal = st }; }
+
+        [Fact]
+        public void TresAmarelos_Suspendem_EDepoisVoltam()
+        {
+            var c = new SquadCondition();
+            c.AposJogo(new[] { R("A", 1) }); c.AposJogo(new[] { R("A", 1) });
+            Assert.True(c.Disponivel("A"));
+            c.AposJogo(new[] { R("A", 1) });
+            Assert.False(c.Disponivel("A"));
+            c.AposJogo(new[] { R("B") });
+            Assert.True(c.Disponivel("A"));
+        }
+
+        [Fact]
+        public void Lesao_TiraDoJogoEJogaCansaco()
+        {
+            var c = new SquadCondition();
+            c.AposJogo(new[] { R("A", les: 0.8f, st: 0.2f) });
+            Assert.False(c.Disponivel("A"));
+            Assert.True(c.StaminaInicial("A") < 1f);
+        }
+
+        [Fact]
+        public void Expulsao_Suspende()
+        {
+            var c = new SquadCondition();
+            c.AposJogo(new[] { R("A", exp: true) });
+            Assert.False(c.Disponivel("A"));
+        }
+
+        [Fact]
+        public void Serializacao_MantemEstado()
+        {
+            var c = new SquadCondition();
+            c.AposJogo(new[] { R("Ana Souza", 2, les: 0.7f) });
+            var d = SquadCondition.Carregar(c.Serializar());
+            Assert.Equal(c.Serializar(), d.Serializar());
+            var comp = Competition.Criar(TipoCompeticao.Campeonato, 1, 6, 1);
+            comp.condicao = c;
+            Assert.Equal(c.Serializar(), Competition.Carregar(comp.Serializar()).condicao.Serializar());
+        }
+    }
+}

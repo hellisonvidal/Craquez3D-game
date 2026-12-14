@@ -197,6 +197,8 @@ namespace Craquez
             inMatch = true;
             Go(Tela.Jogando);
             session.SetPaused(false);
+            match.modoCompeticao = true;
+            match.condicaoUsuario = comp.condicao;
             match.Begin(c, compUsuarioTime, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, comp.usuario, casa ? j.fora : j.casa);
             match.modoCompeticao = true;
             compJogando = true;
@@ -214,6 +216,11 @@ namespace Craquez
             var rng = new System.Random();
             int pu = -1, pa = -1;
             if (empate && match.ShootoutFinished) { pu = t[u].penaltisConvertidos; pa = t[a].penaltisConvertidos; }
+            var jogaram = new List<ResultadoJogador>();
+            foreach (var mp in match.All)
+                if (mp != null && mp.time == t[u] && !string.IsNullOrEmpty(mp.nome))
+                    jogaram.Add(new ResultadoJogador { nome = mp.nome, staminaFinal = mp.stamina, amarelos = mp.expulso && mp.amarelos >= 2 ? 0 : mp.amarelos, expulso = mp.expulso, lesao = mp.lesao });
+            comp.condicao.AposJogo(jogaram);
             comp.RegistrarUsuario(t[u].gols, t[a].gols, rng, pu, pa);
             comp.FinalizarRodada(rng);
             GameSettings.CompeticaoSalva = comp.Serializar();
@@ -756,7 +763,10 @@ namespace Craquez
             }
 
             if (comp == null) return;
-            Rect p = new Rect(x0 + cw + 40 * S, 160 * S, W - (x0 + cw + 40 * S) - 70 * S, H - 160 * S - 90 * S);
+            var fora = comp.condicao.Indisponiveis();
+            if (fora.Count > 0)
+                UiKit.Text(new Rect(x0, H - 80 * S, W - x0 * 2f, 40 * S), "Desfalques: " + string.Join(", ", fora.ToArray()), ui.Tiny, new Color(1f, 0.65f, 0.55f), 0f);
+            Rect p = new Rect(x0 + cw + 40 * S, 160 * S, W - (x0 + cw + 40 * S) - 70 * S, H - 160 * S - 100 * S);
             UiKit.RoundRect(p, UiKit.A(UiKit.Navy, 0.88f), 20 * S);
             var left = new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleLeft };
             var mid = new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleCenter };

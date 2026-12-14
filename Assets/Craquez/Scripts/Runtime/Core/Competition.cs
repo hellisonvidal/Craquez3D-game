@@ -45,6 +45,7 @@ namespace Craquez
         public List<int> clubes = new List<int>();
         public List<List<JogoCompeticao>> rodadas = new List<List<JogoCompeticao>>();
         public int rodadaAtual;
+        public SquadCondition condicao = new SquadCondition();
 
         // ---------------------------------------------------------------- criação
 
@@ -264,6 +265,7 @@ namespace Craquez
                     itens.Add(string.Join(",", new[] { j.casa, j.fora, j.golsCasa, j.golsFora, j.penCasa, j.penFora, j.jogado ? 1 : 0 }.ToStr()));
                 sb.Append(string.Join("|", itens.ToArray())).Append('\n');
             }
+            sb.Append("K;").Append(condicao.Serializar()).Append('\n');
             return sb.ToString();
         }
 
@@ -279,6 +281,7 @@ namespace Craquez
                 foreach (var s in linhas[1].Split(',')) c.clubes.Add(int.Parse(s));
                 for (int i = 2; i < linhas.Length; i++)
                 {
+                    if (linhas[i].StartsWith("K;")) { c.condicao = SquadCondition.Carregar(linhas[i].Substring(2)); continue; }
                     var rod = new List<JogoCompeticao>();
                     foreach (var it in linhas[i].Split('|'))
                     {

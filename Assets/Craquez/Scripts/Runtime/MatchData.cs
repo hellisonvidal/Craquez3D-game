@@ -142,6 +142,7 @@ namespace Craquez
         [Tooltip("0..1")] public float pressao, linhaDefensiva, largura, verticalidade;
         public float habilidade = 1f;   // dificuldade: escala de reação/precisão da IA
         public Texture2D kitA, kitB, kitGoleiro;
+        public SquadCondition condicao;   // cansaço/lesões/cartões acumulados (só o time do usuário em competição)
         public KitDesign kitDesenho;   // uniforme em uso nesta partida
         public Rgb corGoleiroKit;      // cor do uniforme do goleiro
         public string kitChave = "";

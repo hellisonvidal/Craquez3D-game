@@ -30,6 +30,8 @@ namespace Craquez
         public event Action OnPauseRequested;
         /// <summary>Partida de Campeonato/Copa: o fim de jogo só oferece CONTINUAR.</summary>
         public bool modoCompeticao;
+        /// <summary>Estado do elenco do usuário na competição (definir antes de Begin).</summary>
+        public SquadCondition condicaoUsuario;
         public event Action OnExitRequested;
         public event Action OnRestartRequested;
 
@@ -279,9 +281,12 @@ namespace Craquez
             {
                 Times[i].humano = i == userTeam;
                 Times[i].elenco = SquadGenerator.Gerar(Times[i].club);
+                Times[i].condicao = Times[i].humano && modoCompeticao ? condicaoUsuario : null;
                 Times[i].habilidade = i == userTeam ? 1f : aiSkill;
                 SpawnTeam(Times[i], rng, i == userTeam ? 0.68f : DifficultyProfile.QualidadeElenco(aiSkill));
             }
+            foreach (var mp in all)
+                if (mp.time != null && mp.time.condicao != null) mp.stamina = mp.time.condicao.StaminaInicial(mp.nome);
             SpawnReferees();
 
             cameraRig.matchMode = true;
@@ -447,6 +452,7 @@ namespace Craquez
             foreach (var p in t.elenco)
             {
                 if (t.elencoUsado.Contains(p)) continue;
+                if (t.condicao != null && !t.condicao.Disponivel(p.nome)) continue; // lesionado ou suspenso
                 if (p.posicao == pos) { melhor = p; break; }
                 if (melhor == null && p.posicao != Posicao.Goleiro && pos != Posicao.Goleiro) melhor = p;
             }
