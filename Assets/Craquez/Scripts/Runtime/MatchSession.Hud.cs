@@ -115,7 +115,14 @@ namespace Craquez
         {
             UiKit.RoundRect(r, t.cor, 10 * s);
             UiKit.Fill(new Rect(r.x, r.yMax - 6 * s, r.width, 6 * s), t.corSecundaria);
-            UiKit.Text(r, t.sigla + (t.humano ? " ●" : ""), new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * s);
+            Rect rt = r;
+            if (t.club != null)
+            {
+                float e = r.height - 10 * s;
+                GUI.DrawTexture(new Rect(r.x + 6 * s, r.y + 3 * s, e, e), KitFactory.Escudo(t.club.id), ScaleMode.ScaleToFit, true);
+                rt = new Rect(r.x + e * 0.8f, r.y, r.width - e * 0.8f, r.height);
+            }
+            UiKit.Text(rt, t.sigla + (t.humano ? " ●" : ""), new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * s);
         }
 
         // ------------------------------------------------------------ nomes sobre os jogadores

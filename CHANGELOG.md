@@ -4,6 +4,9 @@ Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão d
 
 ## [Não lançado]
 
+- Uniformes dos 32 clubes: camisa, calção e meião recoloridos em tempo de execução (padrões liso, listras, metades, faixa, diagonal e quadriculado), com cor de goleiro que não confunde com os times.
+- Escudos procedurais por clube, na camisa e no placar.
+
 - **Dificuldade fina e IA adaptativa (`DifficultyProfile`, `AdaptiveAI`, `MatchSession`, `GameSettings`, `AppFlow`):** novos níveis **Lendário** e **Ajustável** (slider 0–10) além de Amador/Profissional/Lenda. A IA adversária observa o estilo do usuário (bolas longas, jogo pelas pontas, posse, chutes de longe) e ajusta pressão, linha defensiva e largura a cada 45 s, com intensidade conforme o nível.
 - **VAR (`VarReview`, `MatchSession`, `GameSettings`, `AppFlow`):** faltas que o árbitro não viu ficam registradas. Se o time que marcou cometeu uma delas nos 12 s anteriores, o gol é **anulado** e o adversário cobra a falta. Pênaltis e vermelhos diretos não vistos são revistos em ~2,5 s. Opção **VAR** ligável no menu do jogo-treino.
 - **Habilidades por jogador e chutes especiais (`PlayerSkills`, `MatchPlayer`, `PlayerController`):** cada jogador ganha habilidades derivadas dos atributos (Trivela, Chapéu, Bomba, Voleio, Frieza, Fintas), mostradas no HUD. A IA (sem mensagens na tela) usa **trivela** (efeito maior), **chapéu** (goleiro adiantado), **bomba** (longe, mais potente) e **frieza** (rasteiro preciso no 1x1).

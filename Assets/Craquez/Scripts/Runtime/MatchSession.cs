@@ -245,6 +245,7 @@ namespace Craquez
             var clubHome = userTeam == 0 ? clubUser : clubOpp;
             var clubAway = userTeam == 0 ? clubOpp : clubUser;
 
+            var confronto = KitChooser.Escolher(clubHome, clubAway);
             Times = new[]
             {
                 new TimeInfo
@@ -256,18 +257,20 @@ namespace Craquez
                     linhaDefensiva = userTeam == 0 ? userLinhaDef : clubHome.linhaDefensiva,
                     largura = userTeam == 0 ? userLargura : clubHome.largura,
                     verticalidade = userTeam == 0 ? userVertical : clubHome.verticalidade,
-                    kitA = kitA_Casa, kitB = kitB_Casa, kitGoleiro = kitB_GoleiroCasa, goleiroModeloA = false
+                    kitA = kitA_Casa, kitB = kitB_Casa, kitGoleiro = kitB_GoleiroCasa, goleiroModeloA = false,
+                    kitDesenho = confronto.casa, corGoleiroKit = confronto.goleiroCasa, kitChave = "c"
                 },
                 new TimeInfo
                 {
-                    nome = clubAway.nome, sigla = clubAway.sigla, cor = TeamBridge.ToColor(clubAway.casa.principal), corSecundaria = TeamBridge.ToColor(clubAway.casa.secundaria),
+                    nome = clubAway.nome, sigla = clubAway.sigla, cor = TeamBridge.ToColor(confronto.visitante.principal), corSecundaria = TeamBridge.ToColor(confronto.visitante.secundaria),
                     club = clubAway,
                     indice = 1, attackDir = -1f, formacao = userTeam == 1 ? userFormacao : clubAway.formacao,
                     pressao = userTeam == 1 ? userPressao : clubAway.pressao,
                     linhaDefensiva = userTeam == 1 ? userLinhaDef : clubAway.linhaDefensiva,
                     largura = userTeam == 1 ? userLargura : clubAway.largura,
                     verticalidade = userTeam == 1 ? userVertical : clubAway.verticalidade,
-                    kitA = kitA_Visitante, kitB = kitB_Visitante, kitGoleiro = kitA_GoleiroVisitante, goleiroModeloA = false
+                    kitA = kitA_Visitante, kitB = kitB_Visitante, kitGoleiro = kitA_GoleiroVisitante, goleiroModeloA = false,
+                    kitDesenho = confronto.visitante, corGoleiroKit = confronto.goleiroVisitante, kitChave = confronto.visitanteUsaReserva ? "f" : "c"
                 }
             };
             for (int i = 0; i < 2; i++)
@@ -298,6 +301,13 @@ namespace Craquez
             Show("CLIMA: " + Arena.Nome(clima).ToUpper() + "  •  " + Times[0].sigla + " x " + Times[1].sigla, Color.white, 2.6f);
         }
 
+        /// <summary>Camisa do clube: parte sempre da textura da casa (pele/rosto) e repinta com o uniforme do confronto.</summary>
+        Texture2D TexturaJogador(TimeInfo t, int visual)
+        {
+            var baseTex = PlayerLook.Textura(false, 0, visual, kitA_Casa);
+            return KitFactory.Uniforme(baseTex, t.kitChave + t.indice, t.kitDesenho, t.club.id, false);
+        }
+
         void SpawnTeam(TimeInfo t, System.Random rng, float nivel)
         {
             var slots = Formacoes.Get(t.formacao);
@@ -320,7 +330,7 @@ namespace Craquez
             var gkLook = PlayerLook.Sortear(Funcao.Goleiro, !t.goleiroModeloA, 0, gkAtr, rng);
             if (rostosGoleiroPartida.Count > 0) PlayerLook.UsarRosto(gkLook, rostosGoleiroPartida[rostoGkIdx++ % rostosGoleiroPartida.Count], "Goleiro");
             // uniforme antes do penteado: senão o cabelo 3D (black power, coque, faixa) recebe a textura do uniforme
-            ApplyKit(gkGo, KitMaterial(gkPrefab, t.kitGoleiro));
+            ApplyKit(gkGo, KitMaterial(gkPrefab, KitFactory.Uniforme(kitB_GoleiroCasa, "g" + t.corGoleiroKit.r.ToString("0.00") + t.corGoleiroKit.g.ToString("0.00") + t.corGoleiroKit.b.ToString("0.00"), KitPainter.DesenhoGoleiro(t.corGoleiroKit), t.club.id, true)));
             PlayerLook.Aplicar(gkGo, gkLook, t.goleiroModeloA ? 1.87f : 1.90f, !t.goleiroModeloA, propMaterial, hairMats);
             gkLook.rosto = FaceShapes.Aplicar(gkGo, rng);
             var gk = gkGo.GetComponent<GoalkeeperAI>();
@@ -367,7 +377,7 @@ namespace Craquez
                 var look = PlayerLook.Sortear(slots[i].funcao, b, visual, atr, rng);
                 PlayerLook.UsarRosto(look, rosto, "Jogador");
                 PlayerLook.AjustarAtributos(atr, look);
-                ApplyKit(go, KitMaterial(prefab, PlayerLook.Textura(b, t.indice, visual, b ? t.kitB : t.kitA)));
+                ApplyKit(go, KitMaterial(prefab, TexturaJogador(t, visual)));
                 PlayerLook.Aplicar(go, look, b ? 1.80f : 1.78f, b, propMaterial, hairMats);
                 look.rosto = FaceShapes.Aplicar(go, rng);
 
@@ -529,6 +539,7 @@ namespace Craquez
         /// <summary>Encerra a partida e devolve o estádio ao treino.</summary>
         public void Teardown()
         {
+            KitFactory.Limpar();
             if (Times != null)
             {
                 foreach (var t in Times)
@@ -3538,7 +3549,7 @@ namespace Craquez
             var rng = new System.Random(Random.Range(0, int.MaxValue));
             var go = Instantiate(playerPrefab, spawnPos, Quaternion.LookRotation(intervalo ? t.Forward : Vector3.forward));
             spawned.Add(go);
-            ApplyKit(go, KitMaterial(playerPrefab, PlayerLook.Textura(false, t.indice, sub.visual, t.kitA)));
+            ApplyKit(go, KitMaterial(playerPrefab, TexturaJogador(t, sub.visual)));
             PlayerLook.Aplicar(go, sub.aparencia, 1.78f, false, propMaterial, hairMats);
             sub.aparencia.rosto = FaceShapes.Aplicar(go, rng);
 

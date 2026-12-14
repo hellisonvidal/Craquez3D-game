@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "restore": {
+    "/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/KitPreview.csproj": {}
+  },
+  "projects": {
+    "/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/KitPreview.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/KitPreview.csproj",
+        "projectName": "KitPreview",
+        "projectPath": "/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/KitPreview.csproj",
+        "packagesPath": "/home/antigravity/.nuget/packages/",
+        "outputPath": "/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/home/antigravity/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0"
+        ],
+        "sources": {
+          "/usr/lib/dotnet/library-packs": {},
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0": {
+            "targetAlias": "net8.0",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "10.0.100"
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.NETCore.App.Host.linux-x64",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    }
+  }
+}

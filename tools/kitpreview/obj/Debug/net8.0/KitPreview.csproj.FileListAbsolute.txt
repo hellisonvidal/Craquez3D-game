@@ -1,0 +1,15 @@
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/bin/Debug/net8.0/KitPreview
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/bin/Debug/net8.0/KitPreview.deps.json
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/bin/Debug/net8.0/KitPreview.runtimeconfig.json
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/bin/Debug/net8.0/KitPreview.dll
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/bin/Debug/net8.0/KitPreview.pdb
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.GeneratedMSBuildEditorConfig.editorconfig
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.AssemblyInfoInputs.cache
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.AssemblyInfo.cs
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.csproj.CoreCompileInputs.cache
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.sourcelink.json
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.dll
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/refint/KitPreview.dll
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.pdb
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/KitPreview.genruntimeconfig.cache
+/home/antigravity/hellisonvidal/Craquez3D-game/tools/kitpreview/obj/Debug/net8.0/ref/KitPreview.dll
