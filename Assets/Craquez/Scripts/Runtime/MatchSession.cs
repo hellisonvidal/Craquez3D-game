@@ -28,6 +28,8 @@ namespace Craquez
         public List<GameObject> trainingObjects = new List<GameObject>();
 
         public event Action OnPauseRequested;
+        /// <summary>Partida de Campeonato/Copa: o fim de jogo só oferece CONTINUAR.</summary>
+        public bool modoCompeticao;
         public event Action OnExitRequested;
         public event Action OnRestartRequested;
 

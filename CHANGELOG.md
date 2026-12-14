@@ -4,6 +4,8 @@ Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão d
 
 ## [Não lançado]
 
+- Modo Campeonato (8 clubes, pontos corridos) e Copa (16 clubes, mata-mata com pênaltis), com tabela e progresso salvos. Menu "Campeonato / Copa".
+
 - Uniformes dos 32 clubes: camisa, calção e meião recoloridos em tempo de execução (padrões liso, listras, metades, faixa, diagonal e quadriculado), com cor de goleiro que não confunde com os times.
 - Escudos procedurais por clube, na camisa e no placar.
 

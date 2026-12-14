@@ -174,20 +174,25 @@ namespace Craquez
         // ---------------------------------------------------------------- resultado e simulação
 
         /// <summary>Registra o placar do jogo do usuário. Na Copa, empate vai para os pênaltis (simulados).</summary>
-        public void RegistrarUsuario(int golsUsuario, int golsAdversario, Random rng)
+        public void RegistrarUsuario(int golsUsuario, int golsAdversario, Random rng, int penUsuario = -1, int penAdversario = -1)
         {
             var j = JogoDoUsuario();
             if (j == null) return;
             bool casa = j.casa == usuario;
             j.golsCasa = casa ? golsUsuario : golsAdversario;
             j.golsFora = casa ? golsAdversario : golsUsuario;
+            if (penUsuario >= 0 && penAdversario >= 0 && penUsuario != penAdversario)
+            {
+                j.penCasa = casa ? penUsuario : penAdversario;
+                j.penFora = casa ? penAdversario : penUsuario;
+            }
             Fechar(j, rng);
         }
 
         void Fechar(JogoCompeticao j, Random rng)
         {
             j.jogado = true;
-            if (tipo == TipoCompeticao.Copa && j.golsCasa == j.golsFora)
+            if (tipo == TipoCompeticao.Copa && j.golsCasa == j.golsFora && j.penCasa == j.penFora)
             {
                 do { j.penCasa = 3 + rng.Next(3); j.penFora = 3 + rng.Next(3); } while (j.penCasa == j.penFora);
             }

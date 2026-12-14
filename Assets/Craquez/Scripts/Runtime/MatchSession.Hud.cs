@@ -393,12 +393,12 @@ namespace Craquez
                 UiKit.RoundBorder(penBtn, UiKit.Yellow, bh * 0.5f, 3 * s);
                 UiKit.Text(penBtn, "PÊNALTIS", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, UiKit.Navy, 0f);
                 UiKit.RoundRect(again, UiKit.Red, bh * 0.5f);
-                UiKit.Text(again, "JOGAR DE NOVO", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
+                UiKit.Text(again, modoCompeticao ? "CONTINUAR" : "JOGAR DE NOVO", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
                 UiKit.RoundRect(menu, UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
                 UiKit.RoundBorder(menu, UiKit.A(Color.white, 0.5f), bh * 0.5f, 2 * s);
                 UiKit.Text(menu, "MENU", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
                 if (ui.Hit(penBtn) || (phaseTime > 3.5f && InputBridge.ConfirmPressed)) { StartPenaltyShootout(); return; }
-                if (ui.Hit(again)) { RequestRestartMatch(); return; }
+                if (ui.Hit(again)) { if (modoCompeticao) RequestExit(); else RequestRestartMatch(); return; }
                 if (ui.Hit(menu) || (phaseTime > 3.5f && InputBridge.BackPressed)) RequestExit();
             }
             else
@@ -407,11 +407,11 @@ namespace Craquez
                 Rect again = new Rect(p.center.x - bw - 12 * s, p.yMax - bh - 24 * s, bw, bh);
                 Rect menu = new Rect(p.center.x + 12 * s, p.yMax - bh - 24 * s, bw, bh);
                 UiKit.RoundRect(again, UiKit.Red, bh * 0.5f);
-                UiKit.Text(again, "JOGAR DE NOVO", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
+                UiKit.Text(again, modoCompeticao ? "CONTINUAR" : "JOGAR DE NOVO", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
                 UiKit.RoundRect(menu, UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
                 UiKit.RoundBorder(menu, UiKit.A(Color.white, 0.5f), bh * 0.5f, 2 * s);
                 UiKit.Text(menu, "MENU PRINCIPAL", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 0f);
-                if (ui.Hit(again) || (phaseTime > 3.5f && InputBridge.ConfirmPressed)) { RequestRestartMatch(); return; }
+                if (ui.Hit(again) || (phaseTime > 3.5f && InputBridge.ConfirmPressed)) { if (modoCompeticao) RequestExit(); else RequestRestartMatch(); return; }
                 if (ui.Hit(menu) || (phaseTime > 3.5f && InputBridge.BackPressed)) RequestExit();
             }
         }

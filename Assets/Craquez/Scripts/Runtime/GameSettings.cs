@@ -132,6 +132,13 @@ namespace Craquez
             set { PlayerPrefs.SetInt(KAdversario, Mathf.Clamp(value, 0, TeamCatalog.Quantidade)); PlayerPrefs.Save(); }
         }
 
+        /// <summary>Campeonato/Copa em andamento (texto de <see cref="Competition.Serializar"/>); vazio = nenhum.</summary>
+        public static string CompeticaoSalva
+        {
+            get { return PlayerPrefs.GetString("craquez.competicao", ""); }
+            set { PlayerPrefs.SetString("craquez.competicao", value ?? ""); PlayerPrefs.Save(); }
+        }
+
         /// <summary>0 = Manual, 1 = Semi-Assistido, 2 = Assistido.</summary>
         public static TipoAssistenciaPasse AssistenciaPasse
         {

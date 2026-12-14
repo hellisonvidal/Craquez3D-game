@@ -22,7 +22,7 @@ namespace Craquez
         public CameraRig cameraRig;
         public Texture2D logo;
 
-        enum Tela { Aviso, Video, ToqueIniciar, Atualizacao, Principal, Arena, Config, Pausa, Jogando, Partida }
+        enum Tela { Aviso, Video, ToqueIniciar, Atualizacao, Principal, Arena, Config, Pausa, Jogando, Partida, Competicao }
         enum Tipo { Botao, Lista, Alternar, Volume, Info }
 
         /// <summary>Item navegável de uma tela.</summary>
@@ -51,6 +51,9 @@ namespace Craquez
         readonly List<Item> items = new List<Item>();
         bool usingPointer;
         bool inMatch;
+        Competition comp;
+        bool compJogando, compRegistrado;
+        int compUsuarioTime;
         static readonly string[] Dificuldades = DifficultyProfile.Nomes;
 
         // altura (fração da tela) onde o texto aparece, logo abaixo do logo no último quadro do vídeo
@@ -169,6 +172,52 @@ namespace Craquez
             Go(Tela.Jogando);
             session.SetPaused(false);
             match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario);
+            match.modoCompeticao = false;
+            compJogando = false;
+        }
+
+        // ------------------------------------------------------------ campeonato / copa
+
+        void NovaCompeticao(TipoCompeticao tipo, int clubes)
+        {
+            comp = Competition.Criar(tipo, GameSettings.ClubeUsuario, clubes, Environment.TickCount & 0x7fffffff);
+            GameSettings.CompeticaoSalva = comp.Serializar();
+        }
+
+        void JogarProximaDaCompeticao()
+        {
+            var j = comp != null ? comp.JogoDoUsuario() : null;
+            if (j == null) return;
+            bool casa = j.casa == comp.usuario;
+            compUsuarioTime = casa ? 0 : 1;
+            GameSettings.TimeUsuario = compUsuarioTime;
+            Selecao.Aleatorio = climaSel == 3;
+            if (climaSel < 3) Selecao.Clima = (Clima)climaSel;
+            Clima c = Selecao.Resolver();
+            inMatch = true;
+            Go(Tela.Jogando);
+            session.SetPaused(false);
+            match.Begin(c, compUsuarioTime, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, comp.usuario, casa ? j.fora : j.casa);
+            match.modoCompeticao = true;
+            compJogando = true;
+            compRegistrado = false;
+        }
+
+        /// <summary>No fim da partida de competição (e dos pênaltis, na Copa) grava o placar e simula o restante da rodada.</summary>
+        void VerificarResultadoCompeticao()
+        {
+            if (!compJogando || compRegistrado || comp == null || match == null || !match.Active || match.Phase != MatchSession.Fase.Fim) return;
+            var t = match.Times;
+            int u = compUsuarioTime, a = 1 - u;
+            bool empate = t[u].gols == t[a].gols;
+            if (comp.tipo == TipoCompeticao.Copa && empate && !match.ShootoutFinished) return; // aguarda os pênaltis
+            var rng = new System.Random();
+            int pu = -1, pa = -1;
+            if (empate && match.ShootoutFinished) { pu = t[u].penaltisConvertidos; pa = t[a].penaltisConvertidos; }
+            comp.RegistrarUsuario(t[u].gols, t[a].gols, rng, pu, pa);
+            comp.FinalizarRodada(rng);
+            GameSettings.CompeticaoSalva = comp.Serializar();
+            compRegistrado = true;
         }
 
         void ExitMatch()
@@ -178,11 +227,13 @@ namespace Craquez
             Time.timeScale = 1f;
             AudioListener.pause = false;
             session.Preview();
+            if (compJogando) { compJogando = false; Go(Tela.Competicao); return; }
             Go(Tela.Principal);
         }
 
         void RestartMatch()
         {
+            if (compJogando) { ExitMatch(); return; }
             if (match != null && match.Active) match.Teardown();
             StartMatch();
         }
@@ -212,6 +263,7 @@ namespace Craquez
         void Update()
         {
             telaTime += Time.unscaledDeltaTime;
+            VerificarResultadoCompeticao();
 
             if (updater != null && updater.UpdateRequired &&
                 (tela == Tela.Principal || tela == Tela.Arena || tela == Tela.Config || tela == Tela.Partida))
@@ -331,6 +383,7 @@ namespace Craquez
             {
                 case Tela.Arena: Go(Tela.Principal); break;
                 case Tela.Partida: Go(Tela.Principal); break;
+                case Tela.Competicao: Go(Tela.Principal); break;
                 case Tela.Config: Go(configBack); break;
                 case Tela.Pausa: Resume(); break;
             }
@@ -350,9 +403,25 @@ namespace Craquez
                 case Tela.Principal:
                     if (match != null)
                         items.Add(new Item { label = "JOGO-TREINO", desc = "11 contra 11: jogo completo com árbitro, regras, clima e IA tática • escolha seu time", activate = () => Go(Tela.Partida) });
+                    if (match != null)
+                        items.Add(new Item { label = "CAMPEONATO / COPA", desc = "Tabela salva • 32 clubes • enfrente a temporada ou o mata-mata", activate = () => { comp = Competition.Carregar(GameSettings.CompeticaoSalva); Go(Tela.Competicao); } });
                     items.Add(new Item { label = "ARENA DE TREINO", desc = "Finalização contra o goleiro • escolha o clima e quem você controla", activate = () => Go(Tela.Arena) });
                     items.Add(new Item { label = "CONFIGURAÇÕES", desc = "Controles, câmera, gráficos, som e atualizações", activate = () => { configBack = Tela.Principal; Go(Tela.Config); } });
                     items.Add(new Item { label = "SAIR DO JOGO", desc = "Fechar o Craquez 3D", activate = Application.Quit });
+                    break;
+
+                case Tela.Competicao:
+                    {
+                        var jogo = comp != null && !comp.Terminou ? comp.JogoDoUsuario() : null;
+                        if (jogo != null)
+                        {
+                            var adv = TeamCatalog.Obter(jogo.casa == comp.usuario ? jogo.fora : jogo.casa);
+                            items.Add(new Item { label = "JOGAR PRÓXIMA PARTIDA", desc = comp.NomeRodada() + " • " + (jogo.casa == comp.usuario ? "em casa" : "fora") + " contra " + adv.nome, activate = JogarProximaDaCompeticao });
+                        }
+                        items.Add(new Item { label = "NOVO CAMPEONATO", desc = "8 clubes, pontos corridos, turno único", activate = () => NovaCompeticao(TipoCompeticao.Campeonato, 8) });
+                        items.Add(new Item { label = "NOVA COPA", desc = "16 clubes, mata-mata (empate vai para os pênaltis)", activate = () => NovaCompeticao(TipoCompeticao.Copa, 16) });
+                        items.Add(new Item { label = "VOLTAR", desc = "Seu clube: " + TeamCatalog.Obter(GameSettings.ClubeUsuario).nome + " (troque em Jogo-treino)", activate = () => Go(Tela.Principal) });
+                    }
                     break;
 
                 case Tela.Pausa when inMatch:
@@ -583,6 +652,7 @@ namespace Craquez
                 case Tela.Principal: DrawPrincipal(W, H); break;
                 case Tela.Arena: DrawArena(W, H); break;
                 case Tela.Partida: DrawPartida(W, H); break;
+                case Tela.Competicao: DrawCompeticao(W, H); break;
                 case Tela.Config: DrawConfig(W, H); break;
                 case Tela.Pausa: DrawPausa(W, H); break;
             }
@@ -653,7 +723,7 @@ namespace Craquez
             float intro = UiKit.EaseOut(telaTime / 0.5f);
             DrawLogo(new Rect(70 * S, 40 * S - (1f - intro) * 30 * S, lw, lw * 0.53f), intro);
 
-            float cw = Mathf.Min(700 * S, W * 0.5f), ch = 132 * S, gap = 22 * S;
+            float cw = Mathf.Min(700 * S, W * 0.5f), ch = (items.Count > 4 ? 108 : 132) * S, gap = (items.Count > 4 ? 14 : 22) * S;
             float y0 = 40 * S + lw * 0.53f + 30 * S;
             for (int i = 0; i < items.Count; i++)
             {
@@ -663,6 +733,72 @@ namespace Craquez
                 bool selected = i == sel && !usingPointer;
                 DrawCard(r, it.label, it.desc, selected, i == 0 ? UiKit.Red : (it.activate == Application.Quit ? new Color(0.45f, 0.5f, 0.6f) : UiKit.Blue), t);
                 if (ui.Hit(r)) { sel = i; Activate(it); }
+            }
+        }
+
+        void DrawCompeticao(float W, float H)
+        {
+            BuildItems();
+            Backdrop(W, H, W * 0.95f);
+            float x0 = 70 * S;
+            UiKit.Text(new Rect(x0, 30 * S, W, 80 * S), "CAMPEONATO / COPA", ui.Title, Color.white, 3 * S);
+            string sub = comp == null ? "Nenhuma competição salva: comece uma nova"
+                : (comp.Terminou ? "Fim! Campeão: " + TeamCatalog.Obter(comp.Campeao).nome : (comp.tipo == TipoCompeticao.Copa ? "Copa" : "Campeonato") + " • " + comp.NomeRodada());
+            UiKit.Text(new Rect(x0, 100 * S, W, 40 * S), sub, ui.Body, UiKit.TextDim, 0f);
+
+            float cw = Mathf.Min(560 * S, W * 0.38f), ch = 100 * S, gap = 12 * S;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                Rect r = new Rect(x0, 160 * S + i * (ch + gap), cw, ch);
+                DrawCard(r, it.label, it.desc, i == sel && !usingPointer, i == 0 && it.label.StartsWith("JOGAR") ? UiKit.Red : UiKit.Blue, 1f);
+                if (ui.Hit(r)) { sel = i; Activate(it); }
+            }
+
+            if (comp == null) return;
+            Rect p = new Rect(x0 + cw + 40 * S, 160 * S, W - (x0 + cw + 40 * S) - 70 * S, H - 160 * S - 90 * S);
+            UiKit.RoundRect(p, UiKit.A(UiKit.Navy, 0.88f), 20 * S);
+            var left = new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleLeft };
+            var mid = new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleCenter };
+            if (comp.tipo == TipoCompeticao.Campeonato)
+            {
+                var tab = comp.Tabela();
+                float rh = Mathf.Min(54 * S, (p.height - 70 * S) / (tab.Count + 1));
+                string[] cab = { "P", "J", "V", "E", "D", "SG" };
+                float colW = 70 * S, xr = p.xMax - 24 * S - cab.Length * colW;
+                UiKit.Text(new Rect(p.x + 24 * S, p.y + 12 * S, 300 * S, rh), "CLASSIFICAÇÃO", ui.Tiny, UiKit.Cyan, 0f);
+                for (int k = 0; k < cab.Length; k++) UiKit.Text(new Rect(xr + k * colW, p.y + 12 * S, colW, rh), cab[k], ui.Tiny, UiKit.Cyan, 0f);
+                for (int i = 0; i < tab.Count; i++)
+                {
+                    var l = tab[i];
+                    var t = TeamCatalog.Obter(l.clube);
+                    Rect rr = new Rect(p.x + 12 * S, p.y + 12 * S + (i + 1) * rh, p.width - 24 * S, rh - 4 * S);
+                    if (l.clube == comp.usuario) UiKit.RoundRect(rr, UiKit.A(UiKit.Blue, 0.55f), 10 * S);
+                    GUI.DrawTexture(new Rect(rr.x + 40 * S, rr.y + 4 * S, rr.height - 8 * S, rr.height - 8 * S), KitFactory.Escudo(l.clube), ScaleMode.ScaleToFit, true);
+                    UiKit.Text(new Rect(rr.x + 8 * S, rr.y, 40 * S, rr.height), (i + 1).ToString(), left, Color.white, 0f);
+                    UiKit.Text(new Rect(rr.x + 40 * S + rr.height, rr.y, 400 * S, rr.height), t.nome, left, Color.white, 0f);
+                    string[] v = { l.Pontos.ToString(), l.jogos.ToString(), l.vitorias.ToString(), l.empates.ToString(), l.derrotas.ToString(), l.Saldo.ToString() };
+                    for (int k = 0; k < v.Length; k++) UiKit.Text(new Rect(xr + k * colW, rr.y, colW, rr.height), v[k], mid, k == 0 ? UiKit.Yellow : Color.white, 0f);
+                }
+            }
+            else
+            {
+                int ri = Mathf.Min(comp.rodadaAtual, comp.rodadas.Count - 1);
+                if (comp.Terminou) ri = comp.rodadas.Count - 1;
+                var jogos = comp.rodadas[ri];
+                float rh = Mathf.Min(58 * S, (p.height - 70 * S) / (jogos.Count + 1));
+                UiKit.Text(new Rect(p.x + 24 * S, p.y + 12 * S, p.width, rh), comp.rodadas.Count > ri ? (comp.Terminou ? "FINAL" : comp.NomeRodada().ToUpper()) : "", ui.Tiny, UiKit.Cyan, 0f);
+                for (int i = 0; i < jogos.Count; i++)
+                {
+                    var j = jogos[i];
+                    Rect rr = new Rect(p.x + 12 * S, p.y + 12 * S + (i + 1) * rh, p.width - 24 * S, rh - 4 * S);
+                    if (j.casa == comp.usuario || j.fora == comp.usuario) UiKit.RoundRect(rr, UiKit.A(UiKit.Blue, 0.55f), 10 * S);
+                    string pl = j.jogado ? j.golsCasa + " x " + j.golsFora + (j.penCasa != j.penFora ? "  (" + j.penCasa + "-" + j.penFora + " pen)" : "") : "x";
+                    float half = rr.width * 0.5f - 80 * S;
+                    UiKit.Text(new Rect(rr.x + 10 * S, rr.y, half, rr.height), TeamCatalog.Obter(j.casa).nome, new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleRight }, Color.white, 0f);
+                    UiKit.Text(new Rect(rr.center.x - 80 * S, rr.y, 160 * S, rr.height), pl, mid, UiKit.Yellow, 0f);
+                    UiKit.Text(new Rect(rr.center.x + 90 * S, rr.y, half, rr.height), TeamCatalog.Obter(j.fora).nome, left, Color.white, 0f);
+                }
             }
         }
 
