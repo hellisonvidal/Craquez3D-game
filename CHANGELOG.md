@@ -4,6 +4,8 @@ Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão d
 
 ## [Não lançado]
 
+## [1.15.0] — 2026-12-14
+
 - Na competição, cartões (3 amarelos ou vermelho = suspensão), lesões e cansaço acumulam entre os jogos do seu clube; desfalques não são escalados e aparecem na tela da competição.
 
 - Modo Campeonato (8 clubes, pontos corridos) e Copa (16 clubes, mata-mata com pênaltis), com tabela e progresso salvos. Menu "Campeonato / Copa".
