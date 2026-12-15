@@ -19,6 +19,7 @@ namespace Craquez
 
         void Awake()
         {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             rainClip = MakeLoop("Chuva", 4f, RainSample);
             windClip = MakeLoop("Vento", 6f, WindSample);

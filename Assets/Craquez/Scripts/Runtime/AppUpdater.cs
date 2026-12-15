@@ -46,6 +46,7 @@ namespace Craquez
 
         void Awake()
         {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             apkPath = Path.Combine(Application.persistentDataPath, "updates", "craquez-update.apk");
         }

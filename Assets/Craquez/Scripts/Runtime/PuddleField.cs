@@ -38,7 +38,11 @@ namespace Craquez
 
         public int Count { get { return puddles.Count; } }
 
-        void Awake() { Instance = this; }
+        void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         public void Init(Material puddleMaterial, Material soakedMaterial, Material rippleMaterial)

@@ -948,18 +948,6 @@ namespace Craquez
             if (OnSave != null) OnSave(false);
         }
 
-        PlayerController cachedPlayer;
-        PlayerController FindPlayer()
-        {
-            if (cachedPlayer == null) cachedPlayer = FindAnyPlayer();
-            return cachedPlayer;
-        }
-
-        static PlayerController FindAnyPlayer()
-        {
-            return UnityEngine.Object.FindObjectOfType<PlayerController>();
-        }
-
         /// <summary>
         /// Física do Salto (Dive Impulse + Arco Parabólico Realista):
         /// Impulso concentrado na janela [0.08..0.55], arco parabólico suave com gravidade e proteção contra atravessar traves/rede.
