@@ -2,6 +2,13 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.17.0] — 2026-12-16
+
+- **Correção do sumiço de jogadores/árbitros em campo (`MatchSession.cs`):** adicionado fallback robusto em `PegarDoElenco` para garantir que sempre haja jogadores escalados, mesmo quando todo o elenco está indisponível (lesionados/suspensos). Inicialização defensiva de `elencoUsado`.
+- **Correção de botões sobrepostos nos menus (`AppFlow.cs`):**
+  - Distribuição balanceada dos parâmetros táticos entre as duas colunas na tela Config (Formação/Estilo/Pressão na coluna 0; Linha Defensiva/Largura/Verticalidade na coluna 1).
+  - Aumento da altura das linhas (`rowH`: 72→84 em Config, 66→78 em Partida) e do espaçamento vertical (`rowGap`: 10→14 / 8→12) para eliminar sobreposição visual e de hit-test.
+
 ## [1.16.0] — 2026-12-15
 
 - **Correções críticas de estabilidade (auditoria de código):**

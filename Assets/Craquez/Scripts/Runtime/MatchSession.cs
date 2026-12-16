@@ -448,15 +448,52 @@ namespace Craquez
         /// <summary>Próximo jogador ainda não escalado do elenco do clube para a posição (ou o mais próximo disponível).</summary>
         static PlayerData PegarDoElenco(TimeInfo t, Posicao pos)
         {
-            if (t.elenco == null) return null;
+            if (t.elenco == null || t.elenco.Count == 0) return null;
+            if (t.elencoUsado == null) t.elencoUsado = new HashSet<PlayerData>();
+
+            // Primeira passagem: tenta achar jogador disponível na posição exata
             PlayerData melhor = null;
             foreach (var p in t.elenco)
             {
                 if (t.elencoUsado.Contains(p)) continue;
                 if (t.condicao != null && !t.condicao.Disponivel(p.nome)) continue; // lesionado ou suspenso
                 if (p.posicao == pos) { melhor = p; break; }
-                if (melhor == null && p.posicao != Posicao.Goleiro && pos != Posicao.Goleiro) melhor = p;
             }
+
+            // Segunda passagem: se não achou na posição exata, aceita qualquer fora-de-campo disponível (exceto goleiro)
+            if (melhor == null && pos != Posicao.Goleiro)
+            {
+                foreach (var p in t.elenco)
+                {
+                    if (t.elencoUsado.Contains(p)) continue;
+                    if (t.condicao != null && !t.condicao.Disponivel(p.nome)) continue;
+                    if (p.posicao != Posicao.Goleiro) { melhor = p; break; }
+                }
+            }
+
+            // Fallback de segurança: se TODOS estão indisponíveis (ex.: elenco todo suspenso/lesionado),
+            // ignora a verificação de condição e pega o primeiro não-usado da posição (ou qualquer um).
+            if (melhor == null)
+            {
+                foreach (var p in t.elenco)
+                {
+                    if (t.elencoUsado.Contains(p)) continue;
+                    if (p.posicao == pos) { melhor = p; break; }
+                }
+                if (melhor == null && pos != Posicao.Goleiro)
+                {
+                    foreach (var p in t.elenco)
+                    {
+                        if (t.elencoUsado.Contains(p)) continue;
+                        if (p.posicao != Posicao.Goleiro) { melhor = p; break; }
+                    }
+                }
+                if (melhor == null && t.elenco.Count > 0)
+                {
+                    melhor = t.elenco[0]; // último recurso: pega o primeiro do elenco
+                }
+            }
+
             if (melhor != null) t.elencoUsado.Add(melhor);
             return melhor;
         }

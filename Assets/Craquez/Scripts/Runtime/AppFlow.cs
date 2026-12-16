@@ -550,19 +550,19 @@ namespace Craquez
                         });
                         items.Add(new Item
                         {
-                            label = "Linha Defensiva", tipo = Tipo.Lista,
+                            column = 1, label = "Linha Defensiva", tipo = Tipo.Lista,
                             value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%",
                             change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f)
                         });
                         items.Add(new Item
                         {
-                            label = "Largura", tipo = Tipo.Lista,
+                            column = 1, label = "Largura", tipo = Tipo.Lista,
                             value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%",
                             change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f)
                         });
                         items.Add(new Item
                         {
-                            label = "Verticalidade", tipo = Tipo.Lista,
+                            column = 1, label = "Verticalidade", tipo = Tipo.Lista,
                             value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%",
                             change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f)
                         });
@@ -997,7 +997,7 @@ namespace Craquez
 
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
-            float rowH = 66 * S, rowGap = 8 * S;
+            float rowH = 78 * S, rowGap = 12 * S;
             float[] y = { 160 * S, 160 * S };
             int startIdx = -1, backIdx = -1;
             for (int i = 0; i < items.Count; i++)
@@ -1055,7 +1055,7 @@ namespace Craquez
 
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
-            float rowH = 72 * S, rowGap = 10 * S; // cabem as opções de toque sem o VOLTAR cobrir a lista
+            float rowH = 84 * S, rowGap = 14 * S; // maior altura e espaçamento para evitar sobreposição
             float[] y = { 150 * S, 150 * S };
             for (int i = 0; i < items.Count; i++)
             {
