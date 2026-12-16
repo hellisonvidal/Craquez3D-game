@@ -2,7 +2,12 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
-## [Não lançado]
+## [1.16.0] — 2026-12-15
+
+- **Correções críticas de estabilidade (auditoria de código):**
+  - `ParticleEffectsManager.cs`: corrigido `Destroy(this)` → `Destroy(gameObject)` que impedia limpeza de instâncias duplicadas.
+  - Singletons agora protegem contra duplicatas: `BallPhysics`, `ProceduralAudio`, `WeatherSystem`, `PuddleField`, `MatchSession`, `AppUpdater` ganharam verificação `if (Instance != null) Destroy(gameObject)` no `Awake()`.
+  - `GoalkeeperAI.cs`: removido código morto (`FindPlayer`/`FindAnyPlayer` nunca chamados).
 
 ## [1.15.0] — 2026-12-14
 
