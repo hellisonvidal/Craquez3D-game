@@ -483,7 +483,7 @@ namespace Craquez
                     });
                     items.Add(new Item { label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
-                    items.Add(new Item { section = "TÁTICA", column = 1, label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
+                    items.Add(new Item { section = "TÁTICA", column = 1, label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoParaString(GameSettings.FormacaoUsuario), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
                     items.Add(new Item { column = 1, label = "Estilo de Jogo", tipo = Tipo.Lista, value = () => GameSettings.EstiloUsuario.ToString(), change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5) });
                     items.Add(new Item { column = 1, label = "Pressão", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%", change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { column = 1, label = "Linha Defensiva", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%", change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f) });
@@ -533,7 +533,7 @@ namespace Craquez
                         items.Add(new Item
                         {
                             section = "TÁTICA", label = "Formação", tipo = Tipo.Lista,
-                            value = () => GameSettings.FormacaoUsuario.ToString().Replace("_", "-"),
+                            value = () => GameSettings.FormacaoParaString(GameSettings.FormacaoUsuario),
                             change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7)
                         });
                         items.Add(new Item

@@ -153,6 +153,22 @@ namespace Craquez
             set { PlayerPrefs.SetInt(KFormacao, (int)value); PlayerPrefs.Save(); }
         }
 
+        /// <summary>Converte Formacao enum para string legível (ex.: _352 -> "3-5-2").</summary>
+        public static string FormacaoParaString(Formacao f)
+        {
+            switch (f)
+            {
+                case Formacao._442: return "4-4-2";
+                case Formacao._433: return "4-3-3";
+                case Formacao._4231: return "4-2-3-1";
+                case Formacao._352: return "3-5-2";
+                case Formacao._532: return "5-3-2";
+                case Formacao._451: return "4-5-1";
+                case Formacao._343: return "3-4-3";
+                default: return "4-4-2";
+            }
+        }
+
         /// <summary>Estilo de jogo do time do usuário (padrão Balanceado).</summary>
         public static EstiloJogo EstiloUsuario
         {

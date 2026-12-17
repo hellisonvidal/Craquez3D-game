@@ -208,7 +208,7 @@ namespace Craquez
             var rng = new System.Random(Random.Range(0, int.MaxValue));
 
             // Aplicar configurações táticas do usuário
-            string userFormacao = GameSettings.FormacaoUsuario.ToString().Replace("_", "-");
+            string userFormacao = GameSettings.FormacaoParaString(GameSettings.FormacaoUsuario);
             float userPressao = GameSettings.PressaoUsuario;
             float userLinhaDef = GameSettings.LinhaDefensivaUsuario;
             float userLargura = GameSettings.LarguraUsuario;

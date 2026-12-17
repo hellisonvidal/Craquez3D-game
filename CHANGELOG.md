@@ -2,6 +2,12 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.18.0] — 2026-12-16
+
+- **Correção do botão "INICIAR" sumindo (`AppFlow.cs`, `MatchSession.cs`):** a conversão de enum `Formacao` para string estava quebrada (`_352` → "3-52" em vez de "3-5-2"), fazendo com que formações novas caíssem no fallback 4-4-2 e, em alguns casos, o botão não era renderizado. Adicionado `GameSettings.FormacaoParaString()` com mapeamento correto para todas as 7 formações.
+- **Correção dos jogadores sumindo do campo (`MatchData.cs`):** adicionadas as 4 formações faltantes (3-5-2, 5-3-2, 4-5-1, 3-4-3) em `Formacoes.Get()` e `Formacoes.Numeros()` com slots posicionais e números de camisa apropriados.
+- **Melhoria no fallback de elenco (`MatchSession.cs`):** `PegarDoElenco` agora tem 3 níveis de fallback (posição exata → qualquer fora-de-campo → ignora lesão/suspensão se elenco todo indisponível) + inicialização defensiva de `elencoUsado`.
+
 ## [1.17.0] — 2026-12-16
 
 - **Correção do sumiço de jogadores/árbitros em campo (`MatchSession.cs`):** adicionado fallback robusto em `PegarDoElenco` para garantir que sempre haja jogadores escalados, mesmo quando todo o elenco está indisponível (lesionados/suspensos). Inicialização defensiva de `elencoUsado`.

@@ -65,7 +65,7 @@ namespace Craquez
 
     public static class Formacoes
     {
-        public static readonly string[] Nomes = { "4-4-2", "4-3-3", "4-2-3-1" };
+        public static readonly string[] Nomes = { "4-4-2", "4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "4-5-1", "3-4-3" };
 
         /// <summary>Dez jogadores de linha (o goleiro é separado).</summary>
         public static Slot[] Get(string nome)
@@ -91,6 +91,40 @@ namespace Craquez
                         new Slot(-0.08f, -0.66f, Funcao.MeiaAberto), new Slot(-0.04f, 0f, Funcao.Meia), new Slot(-0.08f, 0.66f, Funcao.MeiaAberto),
                         new Slot(0.2f, 0f, Funcao.Atacante),
                     };
+                case "3-5-2":
+                    return new[]
+                    {
+                        new Slot(-0.66f, -0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0f, Funcao.Zagueiro),
+                        new Slot(-0.46f, -0.74f, Funcao.Lateral), new Slot(-0.46f, 0.74f, Funcao.Lateral),
+                        new Slot(-0.26f, -0.3f, Funcao.Volante), new Slot(-0.26f, 0.3f, Funcao.Volante), new Slot(-0.14f, 0f, Funcao.Meia),
+                        new Slot(0.06f, -0.72f, Funcao.Ponta), new Slot(0.06f, 0.72f, Funcao.Ponta),
+                        new Slot(0.2f, -0.18f, Funcao.Atacante), new Slot(0.2f, 0.18f, Funcao.Atacante),
+                    };
+                case "5-3-2":
+                    return new[]
+                    {
+                        new Slot(-0.66f, -0.3f, Funcao.Zagueiro), new Slot(-0.66f, 0f, Funcao.Zagueiro), new Slot(-0.66f, 0.3f, Funcao.Zagueiro),
+                        new Slot(-0.56f, -0.74f, Funcao.Lateral), new Slot(-0.56f, 0.74f, Funcao.Lateral),
+                        new Slot(-0.3f, -0.3f, Funcao.Volante), new Slot(-0.26f, 0f, Funcao.Meia), new Slot(-0.3f, 0.3f, Funcao.Volante),
+                        new Slot(0.2f, -0.18f, Funcao.Atacante), new Slot(0.2f, 0.18f, Funcao.Atacante),
+                    };
+                case "4-5-1":
+                    return new[]
+                    {
+                        new Slot(-0.66f, -0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0.22f, Funcao.Zagueiro),
+                        new Slot(-0.56f, -0.74f, Funcao.Lateral), new Slot(-0.56f, 0.74f, Funcao.Lateral),
+                        new Slot(-0.38f, -0.2f, Funcao.Volante), new Slot(-0.38f, 0.2f, Funcao.Volante),
+                        new Slot(-0.14f, -0.66f, Funcao.MeiaAberto), new Slot(-0.08f, 0f, Funcao.Meia), new Slot(-0.14f, 0.66f, Funcao.MeiaAberto),
+                        new Slot(0.2f, 0f, Funcao.Atacante),
+                    };
+                case "3-4-3":
+                    return new[]
+                    {
+                        new Slot(-0.66f, -0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0f, Funcao.Zagueiro),
+                        new Slot(-0.46f, -0.74f, Funcao.Lateral), new Slot(-0.46f, 0.74f, Funcao.Lateral),
+                        new Slot(-0.26f, -0.2f, Funcao.Volante), new Slot(-0.26f, 0.2f, Funcao.Volante),
+                        new Slot(0.12f, -0.72f, Funcao.Ponta), new Slot(0.12f, 0.72f, Funcao.Ponta), new Slot(0.12f, 0f, Funcao.Atacante),
+                    };
                 default: // 4-4-2
                     return new[]
                     {
@@ -110,6 +144,10 @@ namespace Craquez
             {
                 case "4-3-3": return new[] { 3, 4, 2, 6, 5, 8, 10, 7, 11, 9 };
                 case "4-2-3-1": return new[] { 3, 4, 2, 6, 5, 8, 7, 10, 11, 9 };
+                case "3-5-2": return new[] { 3, 4, 5, 2, 6, 8, 10, 7, 11, 9 };
+                case "5-3-2": return new[] { 3, 4, 5, 2, 6, 8, 10, 7, 11, 9 };
+                case "4-5-1": return new[] { 3, 4, 2, 6, 5, 8, 10, 7, 11, 9 };
+                case "3-4-3": return new[] { 3, 4, 5, 2, 6, 8, 10, 7, 11, 9 };
                 default: return new[] { 3, 4, 2, 6, 5, 8, 7, 11, 9, 10 };
             }
         }
