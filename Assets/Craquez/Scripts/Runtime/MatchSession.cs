@@ -338,7 +338,8 @@ namespace Craquez
             var gkLook = PlayerLook.Sortear(Funcao.Goleiro, !t.goleiroModeloA, 0, gkAtr, rng);
             if (rostosGoleiroPartida.Count > 0) PlayerLook.UsarRosto(gkLook, rostosGoleiroPartida[rostoGkIdx++ % rostosGoleiroPartida.Count], "Goleiro");
             // uniforme antes do penteado: senão o cabelo 3D (black power, coque, faixa) recebe a textura do uniforme
-            ApplyKit(gkGo, KitMaterial(gkPrefab, KitFactory.Uniforme(kitB_GoleiroCasa, "g" + t.corGoleiroKit.r.ToString("0.00") + t.corGoleiroKit.g.ToString("0.00") + t.corGoleiroKit.b.ToString("0.00"), KitPainter.DesenhoGoleiro(t.corGoleiroKit), t.club.id, true)));
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            ApplyKit(gkGo, KitMaterial(gkPrefab, KitFactory.Uniforme(kitB_GoleiroCasa, "g" + t.corGoleiroKit.r.ToString("0.00", ci) + t.corGoleiroKit.g.ToString("0.00", ci) + t.corGoleiroKit.b.ToString("0.00", ci), KitPainter.DesenhoGoleiro(t.corGoleiroKit), t.club.id, true)));
             PlayerLook.Aplicar(gkGo, gkLook, t.goleiroModeloA ? 1.87f : 1.90f, !t.goleiroModeloA, propMaterial, hairMats);
             gkLook.rosto = FaceShapes.Aplicar(gkGo, rng);
             var gk = gkGo.GetComponent<GoalkeeperAI>();
@@ -402,7 +403,7 @@ namespace Craquez
                 mp.time = t;
                 mp.slot = slots[i];
                 mp.funcao = slots[i].funcao;
-                mp.numero = nums[i];
+                mp.numero = i < nums.Length ? nums[i] : (i + 2);
                 mp.nome = pd != null ? pd.nome : NomesBR.Gerar(rng, used);
                 mp.atr = atr;
                 mp.aparencia = look;

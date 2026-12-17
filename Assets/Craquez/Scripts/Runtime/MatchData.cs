@@ -94,11 +94,11 @@ namespace Craquez
                 case "3-5-2":
                     return new[]
                     {
-                        new Slot(-0.66f, -0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0.22f, Funcao.Zagueiro), new Slot(-0.66f, 0f, Funcao.Zagueiro),
-                        new Slot(-0.46f, -0.74f, Funcao.Lateral), new Slot(-0.46f, 0.74f, Funcao.Lateral),
-                        new Slot(-0.26f, -0.3f, Funcao.Volante), new Slot(-0.26f, 0.3f, Funcao.Volante), new Slot(-0.14f, 0f, Funcao.Meia),
-                        new Slot(0.06f, -0.72f, Funcao.Ponta), new Slot(0.06f, 0.72f, Funcao.Ponta),
-                        new Slot(0.2f, -0.18f, Funcao.Atacante), new Slot(0.2f, 0.18f, Funcao.Atacante),
+                        new Slot(-0.66f, -0.28f, Funcao.Zagueiro), new Slot(-0.66f, 0f, Funcao.Zagueiro), new Slot(-0.66f, 0.28f, Funcao.Zagueiro),
+                        new Slot(-0.34f, -0.74f, Funcao.Lateral), new Slot(-0.34f, 0.74f, Funcao.Lateral),
+                        new Slot(-0.30f, -0.26f, Funcao.Volante), new Slot(-0.30f, 0.26f, Funcao.Volante),
+                        new Slot(-0.08f, 0f, Funcao.Meia),
+                        new Slot(0.18f, -0.20f, Funcao.Atacante), new Slot(0.18f, 0.20f, Funcao.Atacante),
                     };
                 case "5-3-2":
                     return new[]

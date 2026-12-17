@@ -2,6 +2,16 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.19.0] — 2026-12-17
+
+- **Correção definitiva do sumiço de jogadores, goleiros e árbitros em campo (`KitFactory.cs`, `MatchData.cs`, `MatchSession.cs`, `AppFlow.cs`):**
+  - `KitFactory.Uniforme` criava a textura de uniforme com mipmaps (`mipChain = true`) e chamava `LoadRawTextureData(px)` com apenas os bytes do mip 0, disparando `UnityException: LoadRawTextureData: not enough data provided` logo no primeiro goleiro em `MatchSession.Begin()` — abortando o spawn de todos os jogadores de linha, do time adversário e dos 3 árbitros depois de ocultar os objetos de treino. Substituído por `SetPixelData(px, 0)` + `Apply(true, true)` com fallback seguro em `try/catch`.
+  - Corrigida a formação `3-5-2` em `Formacoes.Get()`, que possuía 12 slots de linha em vez de 10 e causava `IndexOutOfRangeException` em `nums[i]` ao escalar os jogadores; adicionado guarda de índice em `MatchSession.SpawnTeam` e recuperação segura em `AppFlow.StartMatch()` / `JogarProximaDaCompeticao()`.
+- **Correção dos menus que ocultavam o botão "INICIAR JOGO-TREINO" e sobrepunham opções (`AppFlow.cs`):**
+  - Na tela **Jogo-Treino (`DrawPartida`)**, a coluna esquerda tinha 11 linhas somando mais de 1188 px em 1080p, empurrando os botões **INICIAR JOGO-TREINO** e **VOLTAR** para fora da tela (`y > 1080`). As opções foram redistribuídas em duas colunas equilibradas (8 na esquerda, 9 na direita com seção **EXIBIÇÃO**) e a altura das linhas agora se ajusta dinamicamente (`FitTwoColumnRows`) ao espaço acima da barra fixa de botões.
+  - Na tela **Configurações (`DrawConfig`)**, o mesmo ajuste dinâmico impede que as 10 linhas por coluna invadam o botão **VOLTAR** ou saiam da tela; adicionada seção **TÁTICA (AJUSTE)** na coluna direita.
+  - Ajustados também `DrawPrincipal`, `DrawCard`, `DrawSettingRow` e `DrawPausa` para manter espaçamento proporcional sem sobrepor o rodapé em qualquer resolução.
+
 ## [1.18.0] — 2026-12-16
 
 - **Correção do botão "INICIAR" sumindo (`AppFlow.cs`, `MatchSession.cs`):** a conversão de enum `Formacao` para string estava quebrada (`_352` → "3-52" em vez de "3-5-2"), fazendo com que formações novas caíssem no fallback 4-4-2 e, em alguns casos, o botão não era renderizado. Adicionado `GameSettings.FormacaoParaString()` com mapeamento correto para todas as 7 formações.

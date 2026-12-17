@@ -168,12 +168,25 @@ namespace Craquez
             Selecao.Aleatorio = climaSel == 3;
             if (climaSel < 3) Selecao.Clima = (Clima)climaSel;
             Clima c = Selecao.Resolver();
-            inMatch = true;
-            Go(Tela.Jogando);
-            session.SetPaused(false);
-            match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario);
-            match.modoCompeticao = false;
-            compJogando = false;
+            try
+            {
+                session.SetPaused(false);
+                match.modoCompeticao = false;
+                match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario);
+                match.modoCompeticao = false;
+                compJogando = false;
+                inMatch = true;
+                Go(Tela.Jogando);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[Craquez 3D] Falha ao iniciar partida: " + e);
+                if (match != null) match.Teardown();
+                inMatch = false;
+                compJogando = false;
+                session.Preview();
+                Go(Tela.Partida);
+            }
         }
 
         // ------------------------------------------------------------ campeonato / copa
@@ -194,15 +207,27 @@ namespace Craquez
             Selecao.Aleatorio = climaSel == 3;
             if (climaSel < 3) Selecao.Clima = (Clima)climaSel;
             Clima c = Selecao.Resolver();
-            inMatch = true;
-            Go(Tela.Jogando);
-            session.SetPaused(false);
-            match.modoCompeticao = true;
-            match.condicaoUsuario = comp.condicao;
-            match.Begin(c, compUsuarioTime, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, comp.usuario, casa ? j.fora : j.casa);
-            match.modoCompeticao = true;
-            compJogando = true;
-            compRegistrado = false;
+            try
+            {
+                session.SetPaused(false);
+                match.modoCompeticao = true;
+                match.condicaoUsuario = comp.condicao;
+                match.Begin(c, compUsuarioTime, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, comp.usuario, casa ? j.fora : j.casa);
+                match.modoCompeticao = true;
+                compJogando = true;
+                compRegistrado = false;
+                inMatch = true;
+                Go(Tela.Jogando);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[Craquez 3D] Falha ao iniciar partida de competição: " + e);
+                if (match != null) match.Teardown();
+                inMatch = false;
+                compJogando = false;
+                session.Preview();
+                Go(Tela.Competicao);
+            }
         }
 
         /// <summary>No fim da partida de competição (e dos pênaltis, na Copa) grava o placar e simula o restante da rodada.</summary>
@@ -333,7 +358,13 @@ namespace Craquez
             if (dh != 0)
             {
                 if (it.change != null) it.change(dh);
-                else if (tela == Tela.Config)
+                else if (tela == Tela.Partida && it.tipo == Tipo.Botao)
+                {
+                    // alterna entre INICIAR JOGO-TREINO e VOLTAR
+                    for (int i = 0; i < items.Count; i++)
+                        if (i != sel && items[i].tipo == Tipo.Botao) { sel = i; break; }
+                }
+                else if (tela == Tela.Config || tela == Tela.Partida)
                 {
                     // muda de coluna
                     int col = it.column + dh;
@@ -475,22 +506,22 @@ namespace Craquez
                     items.Add(new Item { label = "Dificuldade", tipo = Tipo.Lista, value = () => DifficultyProfile.Rotulo(GameSettings.Dificuldade, GameSettings.DificuldadeAjuste), change = d => GameSettings.Dificuldade = (GameSettings.Dificuldade + d + Dificuldades.Length) % Dificuldades.Length });
                     items.Add(new Item { label = "Nível ajustável", tipo = Tipo.Lista, value = () => GameSettings.DificuldadeAjuste + " / " + DifficultyProfile.AjusteMax + (GameSettings.Dificuldade == DifficultyProfile.Ajustavel ? "" : "  (só no modo Ajustável)"), change = d => GameSettings.DificuldadeAjuste += d });
                     items.Add(new Item { label = "VAR", tipo = Tipo.Alternar, on = () => GameSettings.VarAtivo, change = d => GameSettings.VarAtivo = !GameSettings.VarAtivo });
-                    items.Add(new Item
-                    {
-                        label = "Câmera", tipo = Tipo.Lista,
-                        value = () => CameraRig.Nome(CameraRig.ModosPartida[Mathf.Clamp(GameSettings.CameraPartida, 0, CameraRig.ModosPartida.Length - 1)]),
-                        change = d => GameSettings.CameraPartida = (Mathf.Clamp(GameSettings.CameraPartida, 0, CameraRig.ModosPartida.Length - 1) + d + CameraRig.ModosPartida.Length) % CameraRig.ModosPartida.Length
-                    });
-                    items.Add(new Item { label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
-                    items.Add(new Item { label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
                     items.Add(new Item { section = "TÁTICA", column = 1, label = "Formação", tipo = Tipo.Lista, value = () => GameSettings.FormacaoParaString(GameSettings.FormacaoUsuario), change = d => GameSettings.FormacaoUsuario = (Formacao)(((int)GameSettings.FormacaoUsuario + d + 7) % 7) });
                     items.Add(new Item { column = 1, label = "Estilo de Jogo", tipo = Tipo.Lista, value = () => GameSettings.EstiloUsuario.ToString(), change = d => GameSettings.EstiloUsuario = (EstiloJogo)(((int)GameSettings.EstiloUsuario + d + 5) % 5) });
                     items.Add(new Item { column = 1, label = "Pressão", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.PressaoUsuario * 100f) + "%", change = d => GameSettings.PressaoUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.PressaoUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { column = 1, label = "Linha Defensiva", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%", change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { column = 1, label = "Largura", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.LarguraUsuario * 100f) + "%", change = d => GameSettings.LarguraUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LarguraUsuario * 10f) / 10f + d * 0.1f) });
                     items.Add(new Item { column = 1, label = "Verticalidade", tipo = Tipo.Lista, value = () => Mathf.RoundToInt(GameSettings.VerticalidadeUsuario * 100f) + "%", change = d => GameSettings.VerticalidadeUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.VerticalidadeUsuario * 10f) / 10f + d * 0.1f) });
-                    items.Add(new Item { label = "INICIAR JOGO-TREINO", tipo = Tipo.Botao, activate = StartMatch });
-                    items.Add(new Item { label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
+                    items.Add(new Item
+                    {
+                        section = "EXIBIÇÃO", column = 1, label = "Câmera", tipo = Tipo.Lista,
+                        value = () => CameraRig.Nome(CameraRig.ModosPartida[Mathf.Clamp(GameSettings.CameraPartida, 0, CameraRig.ModosPartida.Length - 1)]),
+                        change = d => GameSettings.CameraPartida = (Mathf.Clamp(GameSettings.CameraPartida, 0, CameraRig.ModosPartida.Length - 1) + d + CameraRig.ModosPartida.Length) % CameraRig.ModosPartida.Length
+                    });
+                    items.Add(new Item { column = 1, label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
+                    items.Add(new Item { column = 1, label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
+                    items.Add(new Item { column = 0, label = "INICIAR JOGO-TREINO", tipo = Tipo.Botao, activate = StartMatch });
+                    items.Add(new Item { column = 1, label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
                     break;
 
                 case Tela.Pausa:
@@ -550,7 +581,7 @@ namespace Craquez
                         });
                         items.Add(new Item
                         {
-                            column = 1, label = "Linha Defensiva", tipo = Tipo.Lista,
+                            section = "TÁTICA (AJUSTE)", column = 1, label = "Linha Defensiva", tipo = Tipo.Lista,
                             value = () => Mathf.RoundToInt(GameSettings.LinhaDefensivaUsuario * 100f) + "%",
                             change = d => GameSettings.LinhaDefensivaUsuario = Mathf.Clamp01(Mathf.Round(GameSettings.LinhaDefensivaUsuario * 10f) / 10f + d * 0.1f)
                         });
@@ -730,8 +761,14 @@ namespace Craquez
             float intro = UiKit.EaseOut(telaTime / 0.5f);
             DrawLogo(new Rect(70 * S, 40 * S - (1f - intro) * 30 * S, lw, lw * 0.53f), intro);
 
-            float cw = Mathf.Min(700 * S, W * 0.5f), ch = (items.Count > 4 ? 108 : 132) * S, gap = (items.Count > 4 ? 14 : 22) * S;
-            float y0 = 40 * S + lw * 0.53f + 30 * S;
+            float cw = Mathf.Min(700 * S, W * 0.5f);
+            float gap = (items.Count > 4 ? 12 : 20) * S;
+            float y0 = 40 * S + lw * 0.53f + 26 * S;
+            float avail = H - 82 * S - y0;
+            float maxCh = (items.Count > 4 ? 108 : 132) * S;
+            float ch = items.Count > 0
+                ? Mathf.Clamp((avail - Mathf.Max(0, items.Count - 1) * gap) / items.Count, 78 * S, maxCh)
+                : maxCh;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
@@ -822,9 +859,11 @@ namespace Craquez
             UiKit.RoundRect(new Rect(r.x, r.y, 10 * S, r.height), UiKit.A(selected ? UiKit.Yellow : accent, alpha), 5 * S);
             if (selected) UiKit.RoundBorder(r, UiKit.A(UiKit.Yellow, alpha), rad, 3 * S);
             float px = r.x + 38 * S;
-            UiKit.Text(new Rect(px, r.y + 16 * S, r.width - 110 * S, 56 * S), title, ui.H1, new Color(1f, 1f, 1f, alpha), 2 * S);
+            float titleH = Mathf.Min(52 * S, r.height * 0.48f);
+            float titleY = string.IsNullOrEmpty(desc) ? r.y + (r.height - titleH) * 0.5f : r.y + r.height * 0.08f;
+            UiKit.Text(new Rect(px, titleY, r.width - 110 * S, titleH), title, ui.H1, new Color(1f, 1f, 1f, alpha), 2 * S);
             if (!string.IsNullOrEmpty(desc))
-                UiKit.Text(new Rect(px, r.y + 70 * S, r.width - 110 * S, 50 * S), desc, ui.Small, UiKit.A(UiKit.TextDim, alpha), 0f);
+                UiKit.Text(new Rect(px, titleY + titleH, r.width - 110 * S, Mathf.Max(26 * S, r.yMax - (titleY + titleH) - 6 * S)), desc, ui.Small, UiKit.A(UiKit.TextDim, alpha), 0f);
             // seta
             UiKit.Text(new Rect(r.xMax - 70 * S, r.y, 50 * S, r.height), "›", new GUIStyle(ui.Title) { alignment = TextAnchor.MiddleCenter },
                        UiKit.A(selected ? UiKit.Yellow : Color.white, alpha * (selected ? 1f : 0.5f)), 0f);
@@ -985,20 +1024,60 @@ namespace Craquez
             if (chosen) UiKit.RoundBorder(r, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.8f), rad, (focus ? 5 : 3) * S);
         }
 
-        // --- preparar partida: opções em duas colunas + barra fixa de botões embaixo (nunca cobre as opções)
+        /// <summary>
+        /// Calcula a altura ideal das linhas em telas de duas colunas para que nenhuma coluna invada
+        /// a barra de botões fixa (INICIAR / VOLTAR) ou o rodapé, em qualquer resolução.
+        /// </summary>
+        float FitTwoColumnRows(bool skipButtons, string skipLabel, float availH, float secH, float secGap, float rowGap, float minRowH, float maxRowH)
+        {
+            int[] rows = new int[2];
+            int[] secs = new int[2];
+            int[] extraGaps = new int[2];
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                if (skipButtons && it.tipo == Tipo.Botao) continue;
+                if (skipLabel != null && it.label == skipLabel) continue;
+                int c = Mathf.Clamp(it.column, 0, 1);
+                if (!string.IsNullOrEmpty(it.section))
+                {
+                    if (rows[c] > 0 || secs[c] > 0) extraGaps[c]++;
+                    secs[c]++;
+                }
+                rows[c]++;
+            }
+            float best = maxRowH;
+            for (int c = 0; c < 2; c++)
+            {
+                if (rows[c] <= 0) continue;
+                float overhead = secs[c] * secH + extraGaps[c] * secGap + Mathf.Max(0, rows[c] - 1) * rowGap;
+                float fit = (availH - overhead) / rows[c];
+                if (fit < best) best = fit;
+            }
+            return Mathf.Clamp(best, minRowH, maxRowH);
+        }
+
+        // --- preparar partida: opções em duas colunas + barra fixa de botões embaixo (nunca oculta o INICIAR)
         void DrawPartida(float W, float H)
         {
             BuildItems();
             Backdrop(W, H, W * 0.75f);
             float x0 = 70 * S;
             float intro = UiKit.EaseOut(telaTime / 0.4f);
-            UiKit.Text(new Rect(x0, 34 * S, W, 80 * S), "JOGO-TREINO  •  11 x 11", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
-            UiKit.Text(new Rect(x0, 104 * S, W, 40 * S), "Craquez FC x Atlético Celeste • árbitro e dois assistentes • regras completas", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+            UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), "JOGO-TREINO  •  11 x 11", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
+            UiKit.Text(new Rect(x0, 92 * S, W - x0 * 2f, 34 * S), "32 clubes • árbitro e dois assistentes • regras completas", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+
+            // barra fixa no rodapé (sempre visível acima das dicas do footer)
+            float bh = 82 * S;
+            float by = H - 70 * S - 12 * S - bh;
+            float startY = 138 * S;
+            float availH = Mathf.Max(200 * S, by - 14 * S - startY);
 
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
-            float rowH = 78 * S, rowGap = 12 * S;
-            float[] y = { 160 * S, 160 * S };
+            float secH = 28 * S, secGap = 10 * S, rowGap = 8 * S;
+            float rowH = FitTwoColumnRows(true, null, availH, secH, secGap, rowGap, 40 * S, 68 * S);
+            float[] y = { startY, startY };
             int startIdx = -1, backIdx = -1;
             for (int i = 0; i < items.Count; i++)
             {
@@ -1012,9 +1091,9 @@ namespace Craquez
                 float cx = x0 + c * (colW + colGap);
                 if (!string.IsNullOrEmpty(it.section))
                 {
-                    if (y[c] > 170 * S) y[c] += 10 * S;
-                    UiKit.Text(new Rect(cx + 4 * S, y[c], colW, 36 * S), it.section, ui.Tiny, UiKit.Cyan, 0f);
-                    y[c] += 38 * S;
+                    if (y[c] > startY + 2 * S) y[c] += secGap;
+                    UiKit.Text(new Rect(cx + 4 * S, y[c], colW, secH), it.section, ui.Tiny, UiKit.Cyan, 0f);
+                    y[c] += secH;
                 }
                 Rect r = new Rect(cx, y[c], colW, rowH);
                 it.rect = r;
@@ -1023,19 +1102,18 @@ namespace Craquez
                 y[c] += rowH + rowGap;
             }
 
-            // barra de botões fixa no rodapé: INICIAR (grande) + VOLTAR
-            float bh = 92 * S;
-            float by = H - bh - 50 * S;
-            float rowsEnd = Mathf.Max(y[0], y[1]);
-            by = Mathf.Max(by, rowsEnd + 12 * S); // só desce se a tela for muito baixa; nunca sobe sobre as opções
+            // barra de botões fixa: INICIAR JOGO-TREINO (grande) + VOLTAR
+            float startW = Mathf.Min(560 * S, (W - x0 * 2f) * 0.58f);
+            float backW = Mathf.Min(300 * S, (W - x0 * 2f) * 0.32f);
             for (int k = 0; k < 2; k++)
             {
                 int idx = k == 0 ? startIdx : backIdx;
                 if (idx < 0) continue;
                 bool start = k == 0;
                 bool focus = idx == sel && !usingPointer;
-                float bw = start ? 560 * S : 300 * S;
-                Rect b = new Rect(start ? x0 : x0 + 560 * S + 24 * S, by, bw, bh);
+                float bw = start ? startW : backW;
+                Rect b = new Rect(start ? x0 : x0 + startW + 24 * S, by, bw, bh);
+                items[idx].rect = b;
                 UiKit.ShadowRect(b, 14 * S, 0.5f);
                 UiKit.RoundRect(b, start ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
                 UiKit.RoundBorder(b, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
@@ -1044,30 +1122,36 @@ namespace Craquez
             }
         }
 
-        // --- configurações em duas colunas com seções
+        // --- configurações em duas colunas com seções (sempre ajustadas acima do VOLTAR)
         void DrawConfig(float W, float H)
         {
             BuildItems();
             Backdrop(W, H, W);
             UiKit.Fill(new Rect(0, 0, W, H), UiKit.A(UiKit.Navy, 0.45f));
             float x0 = 70 * S;
-            UiKit.Text(new Rect(x0, 34 * S, W, 80 * S), "CONFIGURAÇÕES", ui.Title, Color.white, 3 * S);
+            UiKit.Text(new Rect(x0, 24 * S, W - x0 * 2f, 72 * S), "CONFIGURAÇÕES", ui.Title, Color.white, 3 * S);
+
+            float bh = 70 * S;
+            float by = H - 70 * S - 12 * S - bh;
+            float startY = 106 * S;
+            float availH = Mathf.Max(200 * S, by - 12 * S - startY);
 
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
-            float rowH = 84 * S, rowGap = 14 * S; // maior altura e espaçamento para evitar sobreposição
-            float[] y = { 150 * S, 150 * S };
+            float secH = 26 * S, secGap = 8 * S, rowGap = 6 * S;
+            float rowH = FitTwoColumnRows(false, "VOLTAR", availH, secH, secGap, rowGap, 38 * S, 72 * S);
+            float[] y = { startY, startY };
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
                 if (it.label == "VOLTAR") continue;
-                int c = it.column;
+                int c = Mathf.Clamp(it.column, 0, 1);
                 float cx = x0 + c * (colW + colGap);
                 if (!string.IsNullOrEmpty(it.section))
                 {
-                    if (y[c] > 160 * S) y[c] += 14 * S;
-                    UiKit.Text(new Rect(cx + 4 * S, y[c], colW, 40 * S), it.section, ui.Tiny, UiKit.Cyan, 0f);
-                    y[c] += 42 * S;
+                    if (y[c] > startY + 2 * S) y[c] += secGap;
+                    UiKit.Text(new Rect(cx + 4 * S, y[c], colW, secH), it.section, ui.Tiny, UiKit.Cyan, 0f);
+                    y[c] += secH;
                 }
                 Rect r = new Rect(cx, y[c], colW, rowH);
                 it.rect = r;
@@ -1076,10 +1160,10 @@ namespace Craquez
                 y[c] += rowH + rowGap;
             }
 
-            // voltar + legenda dos botões
+            // voltar + legenda dos botões fixos acima do rodapé
             int bi = items.FindIndex(it => it.label == "VOLTAR");
-            float by = Mathf.Max(y[0], y[1]) + 16 * S;
-            Rect back = new Rect(x0, Mathf.Min(by, H - 170 * S), 300 * S, 78 * S);
+            Rect back = new Rect(x0, by, 300 * S, bh);
+            if (bi >= 0) items[bi].rect = back;
             bool fb = bi == sel && !usingPointer;
             UiKit.RoundRect(back, fb ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), back.height * 0.5f);
             UiKit.RoundBorder(back, fb ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), back.height * 0.5f, (fb ? 4 : 2) * S);
@@ -1094,29 +1178,31 @@ namespace Craquez
 
         void DrawSettingRow(Rect r, Item it, bool focus)
         {
-            float rad = 16 * S;
+            float rad = Mathf.Min(16 * S, r.height * 0.28f);
             UiKit.RoundRect(r, focus ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.45f) : UiKit.A(UiKit.NavyLight, it.tipo == Tipo.Info ? 0.55f : 0.9f), rad);
             if (focus) UiKit.RoundBorder(r, UiKit.Yellow, rad, 3 * S);
-            UiKit.Text(new Rect(r.x + 28 * S, r.y, r.width * 0.5f, r.height), it.label, ui.H2, it.tipo == Tipo.Info ? UiKit.TextDim : Color.white, 0f);
+            UiKit.Text(new Rect(r.x + 24 * S, r.y, r.width * 0.5f, r.height), it.label, ui.H2, it.tipo == Tipo.Info ? UiKit.TextDim : Color.white, 0f);
 
-            float vw = r.width * 0.46f, vh = r.height - 26 * S;
-            Rect v = new Rect(r.xMax - vw - 16 * S, r.y + 13 * S, vw, vh);
+            float padY = Mathf.Clamp(r.height * 0.14f, 5 * S, 12 * S);
+            float vw = r.width * 0.46f, vh = Mathf.Max(28 * S, r.height - padY * 2f);
+            Rect v = new Rect(r.xMax - vw - 14 * S, r.y + (r.height - vh) * 0.5f, vw, vh);
             switch (it.tipo)
             {
                 case Tipo.Lista:
                     UiKit.RoundRect(v, UiKit.A(UiKit.Navy, 0.8f), vh * 0.5f);
-                    UiKit.Text(new Rect(v.x + 10 * S, v.y, 40 * S, v.height), "‹", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                    UiKit.Text(new Rect(v.xMax - 50 * S, v.y, 40 * S, v.height), "›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                    UiKit.Text(new Rect(v.x + 50 * S, v.y, v.width - 100 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
+                    UiKit.Text(new Rect(v.x + 8 * S, v.y, 38 * S, v.height), "‹", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                    UiKit.Text(new Rect(v.xMax - 46 * S, v.y, 38 * S, v.height), "›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                    UiKit.Text(new Rect(v.x + 46 * S, v.y, v.width - 92 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
                     break;
                 case Tipo.Volume:
                     {
                         float vol = GameSettings.Volume;
-                        Rect bar = new Rect(v.x + 10 * S, v.center.y - 7 * S, v.width - 120 * S, 14 * S);
-                        UiKit.RoundRect(bar, UiKit.A(UiKit.Navy, 0.9f), 7 * S);
-                        UiKit.RoundRect(new Rect(bar.x, bar.y, Mathf.Max(14 * S, bar.width * vol), bar.height), UiKit.Cyan, 7 * S);
-                        UiKit.Disc(new Vector2(bar.x + bar.width * vol, bar.center.y), 15 * S, Color.white);
-                        UiKit.Text(new Rect(bar.xMax + 10 * S, v.y, 100 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
+                        float barH = Mathf.Min(14 * S, vh * 0.36f);
+                        Rect bar = new Rect(v.x + 10 * S, v.center.y - barH * 0.5f, v.width - 116 * S, barH);
+                        UiKit.RoundRect(bar, UiKit.A(UiKit.Navy, 0.9f), barH * 0.5f);
+                        UiKit.RoundRect(new Rect(bar.x, bar.y, Mathf.Max(barH, bar.width * vol), bar.height), UiKit.Cyan, barH * 0.5f);
+                        UiKit.Disc(new Vector2(bar.x + bar.width * vol, bar.center.y), Mathf.Min(14 * S, vh * 0.42f), Color.white);
+                        UiKit.Text(new Rect(bar.xMax + 10 * S, v.y, 96 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
                         // toque na barra ajusta direto
                         Event e = Event.current;
                         Rect hit = new Rect(bar.x - 10 * S, v.y, bar.width + 20 * S, v.height);
@@ -1130,10 +1216,12 @@ namespace Craquez
                 case Tipo.Alternar:
                     {
                         bool on = it.on();
-                        Rect sw = new Rect(v.xMax - 120 * S, v.center.y - 22 * S, 110 * S, 44 * S);
-                        UiKit.RoundRect(sw, on ? UiKit.Green : UiKit.A(Color.white, 0.25f), 22 * S);
-                        UiKit.Disc(new Vector2(on ? sw.xMax - 22 * S : sw.x + 22 * S, sw.center.y), 18 * S, Color.white);
-                        UiKit.Text(new Rect(v.x, v.y, v.width - 140 * S, v.height), on ? "Ligada" : "Desligada", new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleRight }, Color.white, 0f);
+                        float swH = Mathf.Min(40 * S, vh);
+                        float swW = swH * 2.45f;
+                        Rect sw = new Rect(v.xMax - swW - 6 * S, v.center.y - swH * 0.5f, swW, swH);
+                        UiKit.RoundRect(sw, on ? UiKit.Green : UiKit.A(Color.white, 0.25f), swH * 0.5f);
+                        UiKit.Disc(new Vector2(on ? sw.xMax - swH * 0.5f : sw.x + swH * 0.5f, sw.center.y), swH * 0.41f, Color.white);
+                        UiKit.Text(new Rect(v.x, v.y, v.width - swW - 22 * S, v.height), on ? "Ligada" : "Desligada", new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleRight }, Color.white, 0f);
                         break;
                     }
                 case Tipo.Botao:
@@ -1155,10 +1243,15 @@ namespace Craquez
             BuildItems();
             UiKit.Fill(new Rect(0, 0, W, H), UiKit.A(UiKit.Navy, 0.72f));
             float pw = Mathf.Min(720 * S, W * 0.6f);
-            float bh = 92 * S, gap = 16 * S;
-            float ph = 150 * S + items.Count * (bh + gap) + 20 * S;
+            float gap = (items.Count > 6 ? 11 : 16) * S;
+            float maxPh = H - 104 * S;
+            float bh = items.Count > 0
+                ? Mathf.Clamp((maxPh - 160 * S) / items.Count - gap, 54 * S, 90 * S)
+                : 90 * S;
+            float ph = 148 * S + items.Count * (bh + gap) + 16 * S;
             float intro = UiKit.EaseOut(telaTime / 0.25f);
-            Rect p = new Rect((W - pw) * 0.5f, (H - ph) * 0.5f + (1f - intro) * 40 * S, pw, ph);
+            float py = Mathf.Max(20 * S, (H - 70 * S - ph) * 0.5f) + (1f - intro) * 40 * S;
+            Rect p = new Rect((W - pw) * 0.5f, py, pw, ph);
             UiKit.ShadowRect(p, 30 * S, 0.7f);
             UiKit.RoundRect(p, UiKit.A(UiKit.Navy, 0.96f), 28 * S);
             UiKit.RoundBorder(p, UiKit.A(UiKit.Blue, 0.8f), 28 * S, 2 * S);
@@ -1169,7 +1262,7 @@ namespace Craquez
                 : Arena.Nome(session.weather.Current) + "  •  " + (session.Role == PapelControle.Goleiro ? "Goleiro" : "Atacante");
             UiKit.Text(new Rect(p.x, p.y + 40 * S, pw - 40 * S, 60 * S), info, new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleRight }, UiKit.TextDim, 0f);
 
-            float y = p.y + 140 * S;
+            float y = p.y + 138 * S;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
