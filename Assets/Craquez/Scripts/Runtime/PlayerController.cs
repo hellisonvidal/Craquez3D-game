@@ -146,7 +146,6 @@ namespace Craquez
         float fallStartedAt = -1f, hurtGetUpAt = -1f, staggerUntil = 0f;
         bool hurt, slideTouched;
         Vector3 slideDir;
-        float freadaCooldown = 0f;
         FootGrounder grounder;
         static readonly Collider[] overlapBuf = new Collider[16];
         readonly System.Collections.Generic.Dictionary<Collider, float> lastContact = new System.Collections.Generic.Dictionary<Collider, float>();
@@ -166,7 +165,14 @@ namespace Craquez
             Arena.ConfigurePhysicsLayers();
             ConfigureLayer1Capsule();
 
-            anim = GetComponentInChildren<Animator>();
+            var anims = GetComponentsInChildren<Animator>(true);
+            foreach (var a in anims)
+                if (a != null && a.isHuman && a.runtimeAnimatorController != null) { anim = a; break; }
+            if (anim == null)
+                foreach (var a in anims)
+                    if (a != null && a.isHuman) { anim = a; break; }
+            if (anim == null) anim = GetComponentInChildren<Animator>();
+
             sockets = GetComponent<MixamoBoneSockets>();
             if (sockets == null) sockets = gameObject.AddComponent<MixamoBoneSockets>();
             sockets.InitializeSockets();
@@ -406,13 +412,6 @@ namespace Craquez
                     // Corte brusco / pivô usa taxa de frenagem reforçada para eliminar "patinação no gelo"
                     accelRate = deceleration * 1.22f * grip;
                 }
-            }
-            // freada brusca vinda de um sprint: animação própria (corpo para trás, perna da frente travando)
-            if (currentSpeed > 6f && targetSpeed < 1f && !kicking && !Sliding && !fallen && Time.time > freadaCooldown && anim != null &&
-                anim.GetCurrentAnimatorStateInfo(0).IsName("Locomocao") && !anim.IsInTransition(0))
-            {
-                freadaCooldown = Time.time + 1.5f;
-                Play("Freada", 0.1f);
             }
             UpdatePendingCut();
             if (!Sliding && !fallen)
@@ -686,11 +685,7 @@ namespace Craquez
 
             if (passPending)
             {
-                bool hasShort = anim != null && anim.HasState(0, Animator.StringToHash("PasseCurto"));
-                bool hasLong = anim != null && anim.HasState(0, Animator.StringToHash("PasseLongo"));
-                activeKickState = passLofted
-                    ? (hasLong ? "PasseLongo" : "ChuteColocado")
-                    : (hasShort ? "PasseCurto" : "ChuteRasteiro");
+                activeKickState = passLofted ? "ChuteColocado" : "ChuteRasteiro";
                 if (ball != null && !ball.Grounded && ball.transform.position.y > 1.35f)
                     activeKickState = "Cabeceio";
                 if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.05f, 0, 0f);
@@ -869,8 +864,8 @@ namespace Craquez
             bool toRight = Vector3.Dot(Vector3.Cross(Vector3.up, fwd), wd) >= 0f;
             if (dot < -0.45f)
             {
-                // Puxada (meia-lua para trás): bola volta com rotação compatível, jogador gira
-                Play(toRight ? "PuxadaDir" : "PuxadaEsq", 0.08f);
+                // Puxada (meia-lua para trás): bola volta com rotação compatível, jogador gira com Drible Mixamo
+                Play("Drible", 0.08f);
                 Vector3 vPull = new Vector3(wd.x * 3.2f, bv.y, wd.z * 3.2f);
                 Compat.SetVelocity(ball.Body, vPull);
                 ball.Body.angularVelocity = Vector3.Cross(Vector3.up, wd) * (3.2f / Arena.BallRadius);
@@ -884,34 +879,9 @@ namespace Craquez
                 Vector3 side = Vector3.Cross(Vector3.up, fwd);
                 if (Vector3.Dot(side, wd) < 0f) side = -side;
                 Vector3 dir = (side * 0.85f + fwd * 0.45f).normalized;
-                if (velocity.magnitude < 2.5f)
-                {
-                    // devagar: corte seco, bola e corpo saem juntos para o lado
-                    ExecuteCut(dir);
-                    if (anim != null) anim.CrossFadeInFixedTime("Drible", 0.08f, 0, 0f);
-                    Move("CORTE");
-                }
-                else
-                {
-                    // em velocidade: finta de corpo ou pedalada; a bola sai para o lado depois da finta
-                    bool pedalada = Random.value < 0.45f;
-                    string st = (pedalada ? "Pedalada" : "FintaCorpo") + (toRight ? "Dir" : "Esq");
-                    if (anim != null && anim.HasState(0, Animator.StringToHash(st)))
-                    {
-                        Play(st, 0.08f);
-                        cutDir = dir;
-                        cutAt = Time.time + (pedalada ? 0.5f : 0.4f);  // ~quadro em que o pé de saída leva a bola (ritmo 1,3x)
-                        velocity *= 0.8f;
-                        skillCooldown = Time.time + 0.9f; // a jogada inteira dura ~0,8 s
-                        Move(pedalada ? "PEDALADA" : "FINTA DE CORPO");
-                    }
-                    else
-                    {
-                        ExecuteCut(dir);
-                        if (anim != null) anim.CrossFadeInFixedTime("Drible", 0.08f, 0, 0f);
-                        Move("CORTE");
-                    }
-                }
+                ExecuteCut(dir);
+                Play("Drible", 0.08f);
+                Move(velocity.magnitude < 2.5f ? "CORTE" : "DRIBLE");
             }
             lastTouchAt = Time.time;
             nextTouchAt = Time.time + 0.3f;
@@ -1056,8 +1026,7 @@ namespace Craquez
 
                 if (!Busy && anim != null)
                 {
-                    if (bp.y > 0.52f) Play("Dominio", 0.06f);
-                    else if (rel.magnitude > 8.0f && spd < 3.2f) Play("DominioCurto", 0.06f, "Dominio");
+                    if (bp.y > 0.52f || (rel.magnitude > 8.0f && spd < 3.2f)) Play("Dominio", 0.06f);
                 }
                 lastTouchAt = now;
                 nextTouchAt = now + 0.18f;
@@ -1108,7 +1077,6 @@ namespace Craquez
                 burstUntil = now + 1.2f;
                 lastTouchAt = now;
                 nextTouchAt = now + 0.5f;
-                Play("Arrancada", 0.08f);
                 Move("ADIANTADA");
                 return;
             }
@@ -1490,20 +1458,20 @@ namespace Craquez
                 {
                     Play("CaidoDor", 0.22f, "Levantar");
                     hurtGetUpAt = Time.time + 1.55f;
-                    getUpUntil = Time.time + 2.65f;
+                    getUpUntil = Time.time + 2.75f;
                 }
                 else
                 {
-                    Play("Levantar", 0.22f, "Locomocao");
-                    getUpUntil = Time.time + 1.05f;
+                    Play("Levantar", 0.20f, "Locomocao");
+                    getUpUntil = Time.time + 1.15f;
                 }
             }
             if (hurt && hurtGetUpAt > 0f && Time.time >= hurtGetUpAt)
             {
                 hurtGetUpAt = -1f;
                 hurt = false;
-                Play("Levantar", 0.25f, "Locomocao");
-                getUpUntil = Time.time + 1.05f;
+                Play("Levantar", 0.22f, "Locomocao");
+                getUpUntil = Time.time + 1.15f;
             }
             if (!fallen && !hurt && getUpUntil > 0f && Time.time >= getUpUntil)
             {
@@ -1518,8 +1486,8 @@ namespace Craquez
             if (slideUntil > 0f && Time.time >= slideUntil)
             {
                 slideUntil = 0f;
-                Play("CarrinhoFim", 0.15f, "Locomocao");
-                lockMoveUntil = Time.time + 0.45f;
+                Play("Locomocao", 0.18f);
+                lockMoveUntil = Time.time + 0.35f;
             }
             if (grounder != null) grounder.grounding = !fallen && Time.time >= getUpUntil && !Sliding;
         }
@@ -1551,7 +1519,7 @@ namespace Craquez
             hurt = injured;
             slideUntil = 0f;
             fallStartedAt = Time.time;
-            fallUntil = Time.time + Mathf.Clamp(lieSeconds, 0.65f, 6.5f);
+            fallUntil = Time.time + Mathf.Clamp(lieSeconds, 0.75f, 6.5f);
             push.y = 0f;
             bool backward = push.sqrMagnitude > 0.01f && Vector3.Dot(transform.forward, push.normalized) < -0.15f;
             velocity = Vector3.ClampMagnitude(velocity * 0.38f + push * 0.72f, 4.2f);
@@ -1586,7 +1554,7 @@ namespace Craquez
             slideTouched = false;
             velocity = slideDir * Mathf.Clamp(velocity.magnitude + 2f, 6.5f, 9.5f);
             transform.rotation = Quaternion.LookRotation(slideDir);
-            Play("CarrinhoInicio", 0.08f, "Carrinho");
+            Play("Carrinho", 0.08f);
             if (ParticleEffectsManager.Instance != null)
                 ParticleEffectsManager.Instance.PlaySlideDust(transform.position, slideDir, velocity.magnitude);
             return true;

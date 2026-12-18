@@ -288,26 +288,26 @@ namespace Craquez
 
         void HandleShot(BallPhysics.ShotInfo info)
         {
-            shotInFlight = true;
             if (State == Estado.ComBola || humanControlled) return;
+            float sgn = Mathf.Sign(side);
+            // Ignora passes lentos ou toques fracos que não constituem finalização rumo a este gol
+            if (info.velocity.x * sgn <= 5.5f || info.velocity.magnitude < 6.5f) return;
+
             var ws = WeatherSystem.Instance;
             Vector3 wind = ws != null ? ws.Wind : Vector3.zero;
             Vector3 hit; float t;
             float planeX = transform.position.x;
-            if (!BallPhysics.PredictPlaneCrossing(info.origin, info.velocity, info.spin, wind, planeX, 3.5f, out hit, out t)) return;
-            if (Mathf.Abs(hit.z) > Arena.GoalHalfWidth + 2.5f || hit.y > Arena.GoalHeight + 1.5f) return;
+            if (!BallPhysics.PredictPlaneCrossing(info.origin, info.velocity, info.spin, wind, planeX, 2.5f, out hit, out t)) return;
+            if (t <= 0.04f || t > 2.4f) return;
+            if (Mathf.Abs(hit.z) > Arena.GoalHalfWidth + 2.2f || hit.y > Arena.GoalHeight + 1.3f) return;
 
+            shotInFlight = true;
             float reaction = Random.Range(0.14f, 0.22f);
             if (ws != null && ws.P != null) reaction += ws.P.gkReaction * 0.75f;
-            float absDx = Mathf.Abs(Vector3.Dot(hit - transform.position, transform.right));
 
-            // FIXED: Don't start dive early for long shots - use reaction time only.
-            // The previous logic (t - 0.56f) caused keeper to dive ~0.9s before ball arrival on long shots.
-            // Keeper should react based on reflexes, then time the dive extension to match ball arrival in React().
-            float waitBeforeDive = reaction;
-
-            // Clamp so dive starts at most 0.10s before predicted impact (was 0.14s)
-            // This ensures the dive animation's extension window aligns with actual ball arrival.
+            // Acompanha em pé no início de chutes de longa distância e inicia o mergulho/salto
+            // na janela certa (~0,42 s antes da chegada), evitando cair antes de a bola chegar.
+            float waitBeforeDive = Mathf.Max(reaction, t - 0.42f);
             reactAt = Time.time + Mathf.Min(waitBeforeDive, Mathf.Max(0.06f, t - 0.10f));
             resolved = false;
         }
@@ -319,16 +319,31 @@ namespace Craquez
         void React()
         {
             reactAt = -1f;
-            if (ball == null || ball.IsHeld) return;
+            if (ball == null || ball.IsHeld || State == Estado.ComBola || humanControlled) return;
+            float sgn = Mathf.Sign(side);
+            Vector3 bp = ball.Body.position;
+            Vector3 bv = ball.Velocity;
+            // Não pula se a bola parou, foi desviada para longe ou ainda está sendo conduzida nos pés do atacante
+            if (bv.x * sgn <= 4.5f || bv.magnitude < 5.5f) { shotInFlight = false; return; }
+            float nearOpp = opponentDistance != null ? opponentDistance(bp) : 99f;
+            if (nearOpp < 1.35f && Time.time - ball.LastKickTime > 0.25f) { shotInFlight = false; return; }
+
             var ws = WeatherSystem.Instance;
             Vector3 wind = ws != null ? ws.Wind : Vector3.zero;
             Vector3 hit; float tImpact;
             Vector3 pos = transform.position;
 
-            if (!BallPhysics.PredictPlaneCrossing(ball.Body.position, ball.Velocity, ball.Body.angularVelocity, wind, pos.x, 3.2f, out hit, out tImpact))
+            if (!BallPhysics.PredictPlaneCrossing(bp, bv, ball.Body.angularVelocity, wind, pos.x, 2.4f, out hit, out tImpact))
                 return;
-            if (Mathf.Abs(hit.z) > Arena.GoalHalfWidth + 1.2f || hit.y > Arena.GoalHeight + 0.85f)
+            if (tImpact <= 0.02f || Mathf.Abs(hit.z) > Arena.GoalHalfWidth + 1.2f || hit.y > Arena.GoalHeight + 0.85f)
                 return; // Bola claramente para fora: apenas acompanha
+
+            // Ainda falta tempo suficiente para o goleiro se deslocar em pé antes de mergulhar
+            if (tImpact > 0.56f)
+            {
+                reactAt = Time.time + Mathf.Clamp(tImpact - 0.42f, 0.06f, 0.45f);
+                return;
+            }
 
             timeToImpact = Mathf.Max(0.08f, tImpact);
             predictedHitPoint = hit;
@@ -747,22 +762,27 @@ namespace Craquez
             Vector3 toBall = bp - g; toBall.y = 0f;
             float dist = toBall.magnitude;
 
-            // 1) Leitura contínua de finalizações desviadas, cabeçadas e enfiadas rumo ao gol
+            // 1) Leitura contínua de finalizações desviadas, cabeçadas e rebotes rumo ao gol
+            // NUNCA aciona mergulho enquanto o atacante ainda está conduzindo a bola nos pés (antes de chutar!)
             if (!ball.IsHeld && reactAt < 0f && Time.time >= nextThreatScan)
             {
                 nextThreatScan = Time.time + 0.06f;
-                if (bv.x * sgn > 3.4f && dist < 34f)
+                float nearOppThreat = opponentDistance != null ? opponentDistance(bp) : 99f;
+                bool recentlyKicked = Time.time - ball.LastKickTime < 1.6f;
+                bool clearlyFreeShot = (nearOppThreat > 1.55f || bp.y > 0.55f) && bv.x * sgn > 8.5f && bv.magnitude > 9.5f;
+                if (dist < 32f && ((recentlyKicked && bv.x * sgn > 6.5f && bv.magnitude > 7.5f) || clearlyFreeShot))
                 {
                     var ws = WeatherSystem.Instance;
                     Vector3 wind = ws != null ? ws.Wind : Vector3.zero;
                     Vector3 hit; float tHit;
-                    if (BallPhysics.PredictPlaneCrossing(bp, bv, ball.Body.angularVelocity, wind, transform.position.x, 1.45f, out hit, out tHit))
+                    if (BallPhysics.PredictPlaneCrossing(bp, bv, ball.Body.angularVelocity, wind, transform.position.x, 1.35f, out hit, out tHit))
                     {
-                        if (tHit > 0.05f && tHit < 0.85f && Mathf.Abs(hit.z) <= Arena.GoalHalfWidth + 0.9f && hit.y <= Arena.GoalHeight + 0.65f)
+                        if (tHit > 0.05f && tHit < 0.62f && Mathf.Abs(hit.z) <= Arena.GoalHalfWidth + 0.9f && hit.y <= Arena.GoalHeight + 0.65f)
                         {
                             shotInFlight = true;
                             resolved = false;
-                            reactAt = Time.time + Mathf.Clamp(tHit * 0.18f, 0.03f, 0.11f);
+                            float wait = Mathf.Max(0.06f, tHit - 0.40f);
+                            reactAt = Time.time + Mathf.Min(wait, Mathf.Max(0.04f, tHit - 0.10f));
                         }
                     }
                 }

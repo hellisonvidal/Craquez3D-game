@@ -432,6 +432,24 @@ namespace Craquez
                     Acao = "Levando bola";
                     return;
                 }
+                if (r.executing && r.tipo == MatchSession.TipoReinicio.Escanteio)
+                {
+                    // MatchSession.CornerRunUpToBall dirige a corrida de aproximação até a bola
+                    Acao = "Correndo para escanteio";
+                    return;
+                }
+                if (r.tipo == MatchSession.TipoReinicio.Escanteio)
+                {
+                    if (r.takerArrived)
+                    {
+                        Stop();
+                        Acao = "Escanteio";
+                        return;
+                    }
+                    MoveTo(t, dist > 7f ? 0.55f : 0.44f, false, r.spot, 0.22f, false);
+                    Acao = "Tomando distância";
+                    return;
+                }
                 // Cobrador vai caminhando/trotando naturalmente até a bola para fazer a cobrança
                 Vector3 look = dist > 0.95f ? r.spot : r.aim;
                 MoveTo(t, dist > 7f ? 0.52f : 0.26f, false, look, 0.30f, dist > 2.2f);

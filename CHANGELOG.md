@@ -2,6 +2,20 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.21.0] — 2026-12-18
+
+- **Movimentação, quedas e levantadas dos jogadores 100% Mixamo (`CraquezSetup.cs`, `PlayerController.cs`):**
+  - Substituídos os clipes sintéticos de queda, caído e levantada (`Jogador/Jogadas/Queda`, `QuedaCostas`, `CaidoDor`, `Levantar`) pelas animações Humanoid gratuitas do Mixamo (`GK_Mergulho` normal/espelhado -> `GK_Caido` -> `GK_Levantar`), com transição fluida ao cair, permanecer no gramado e voltar à locomoção.
+  - Locomoção principal dos jogadores e árbitros agora usa exclusivamente os clipes Mixamo (`Idle`, `Andar`, `Trote`, `Correr`, `Disparada`) sem sobrescrita sintética (`Parado`, `Freada`, `Arrancada`), com escalas de velocidade monotônicas no sprint.
+  - Dribles, cortes, puxadas, domínios, passes, carrinhos e posicionamento de bola agora usam diretamente clipes Mixamo (`Drible`, `Dominio`, `ChuteRasteiro`, `ChuteColocado`, `Carrinho` sem estado duplicado, `GK_PosicionarBola` e `GK_Frustracao`).
+- **Correção do goleiro pulando antes do jogador chutar (`GoalkeeperAI.cs`):**
+  - A leitura proativa de ameaças (`UpdateArcPositioning`) não aciona mais mergulhos enquanto o atacante está apenas conduzindo a bola nos pés — só reage a chutes efetivamente batidos, cabeçadas ou rebotes rápidos.
+  - `HandleShot` ignora passes/toques lentos (`<= 5,5 m/s` em direção ao gol) e sincroniza o início do mergulho/salto com a chegada da bola (`Max(reaction, t - 0,42 s)`), mantendo o goleiro acompanhando em pé em chutes de longa distância antes de saltar no tempo certo.
+  - `React()` revalida velocidade, posse do atacante e tempo até o impacto (`tImpact > 0,56 s` reagenda em vez de cair cedo).
+- **Cobrança de escanteio com tomada de distância e corrida de aproximação (`MatchSession.cs`, `MatchPlayer.cs`):**
+  - Ao depositar a bola no escanteio, o cobrador agora recua `3,4 m` na diagonal atrás do quarto de círculo (`CornerRunUpDist`), virado para a bola e a grande área.
+  - No momento da cobrança (IA ou jogador humano), o cobrador executa a corrida de aproximação (`CornerRunUpToBall`) até o ponto de batida antes de cruzar ou tocar curto, sem interferência da IA de bola parada.
+
 ## [1.20.0] — 2026-12-18
 
 - **Arremesso lateral cobrado atrás da linha lateral (`MatchSession.cs`):**
