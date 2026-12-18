@@ -320,7 +320,7 @@ namespace Craquez
         {
             reactAt = -1f;
             if (ball == null || ball.IsHeld || State == Estado.ComBola || humanControlled) return;
-            float sgn = Mathf.Sign(side);
+            float sgn = Mathf.Sign(this.side);
             Vector3 bp = ball.Body.position;
             Vector3 bv = ball.Velocity;
             // Não pula se a bola parou, foi desviada para longe ou ainda está sendo conduzida nos pés do atacante
@@ -353,7 +353,7 @@ namespace Craquez
             float deltaX = Vector3.Dot(hit - pos, transform.right);
             float absDeltaX = Mathf.Abs(deltaX);
             float heightY = hit.y;
-            float side = Mathf.Sign(deltaX == 0f ? 1f : deltaX);
+            float diveDir = Mathf.Sign(deltaX == 0f ? 1f : deltaX);
 
             // --- Seleção Automática de Animação Mixamo por Quadrante:
             // 1. Perto do corpo (|DeltaX| < 0.60m): GK_Catch (peito/mãos) ou GK_FootSave (rasteira)
@@ -363,7 +363,7 @@ namespace Craquez
                 {
                     // GK_FootSave only for very low balls very close to body (< 0.35m height, < 0.60m lateral)
                     ActiveQuadrant = QuadranteDefesa.GK_FootSave;
-                    StartQuadrantSave(ActiveQuadrant, side, Mathf.Clamp(absDeltaX, 0.1f, 0.45f), Mathf.Clamp(timeToImpact, 0.20f, 0.45f), 0f);
+                    StartQuadrantSave(ActiveQuadrant, diveDir, Mathf.Clamp(absDeltaX, 0.1f, 0.45f), Mathf.Clamp(timeToImpact, 0.20f, 0.45f), 0f);
                 }
                 else if (heightY <= 1.65f)
                 {
@@ -410,7 +410,7 @@ namespace Craquez
                     ? Mathf.Clamp(heightY - 0.55f, 0.16f, 0.58f)
                     : Mathf.Clamp(heightY - 0.65f, 0.48f, 0.92f));
 
-            StartQuadrantSave(ActiveQuadrant, side, travel, Mathf.Clamp(timeToImpact, 0.24f, 0.65f), targetApexY);
+            StartQuadrantSave(ActiveQuadrant, diveDir, travel, Mathf.Clamp(timeToImpact, 0.24f, 0.65f), targetApexY);
         }
 
         void PlayCatchBlock()
