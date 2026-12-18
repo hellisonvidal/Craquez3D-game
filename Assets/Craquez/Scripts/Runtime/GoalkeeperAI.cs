@@ -97,7 +97,6 @@ namespace Craquez
         CapsuleCollider bodyCapsule;
         Rigidbody rootBody;
         FootGrounder grounder;
-        GoalkeeperLocomotion gkLocomotion;
 
         Transform lHand, rHand, lFore, rFore, chest, hips, lFoot, rFoot;
         Vector3 velocity;
@@ -130,14 +129,19 @@ namespace Craquez
             Arena.ConfigurePhysicsLayers();
             ConfigureLayer1Capsule();
 
-            anim = GetComponentInChildren<Animator>();
+            // Seleciona explicitamente o Animator Humanoid com controlador (no filho "Modelo"),
+            // evitando qualquer Animator vazio na raiz do GameObject.
+            var anims = GetComponentsInChildren<Animator>(true);
+            foreach (var a in anims)
+                if (a != null && a.isHuman && a.runtimeAnimatorController != null) { anim = a; break; }
+            if (anim == null)
+                foreach (var a in anims)
+                    if (a != null && a.isHuman) { anim = a; break; }
+            if (anim == null) anim = GetComponentInChildren<Animator>();
+
             sockets = GetComponent<MixamoBoneSockets>();
             if (sockets == null) sockets = gameObject.AddComponent<MixamoBoneSockets>();
             sockets.InitializeSockets();
-
-            // Obtém ou adiciona o componente de locomoção do goleiro
-            gkLocomotion = GetComponent<GoalkeeperLocomotion>();
-            if (gkLocomotion == null) gkLocomotion = gameObject.AddComponent<GoalkeeperLocomotion>();
 
             if (anim != null)
             {
@@ -273,12 +277,10 @@ namespace Craquez
             }
             if (anim != null)
             {
+                anim.SetFloat(LateralHash, 0f);
+                anim.SetFloat(ForwardHash, 0f);
                 anim.SetBool(MirrorHash, false);
-                // Inicia no estado GK_Pronto (idle) em vez de Locomocao genérico
-                if (anim.HasState(0, Animator.StringToHash("GK_Pronto")))
-                    anim.Play("GK_Pronto", 0, 0f);
-                else
-                    anim.Play("Locomocao", 0, 0f);
+                anim.Play("Locomocao", 0, 0f);
             }
         }
 
@@ -685,30 +687,21 @@ namespace Craquez
             {
                 if (!anim.enabled) anim.enabled = true;
 
-                // Deixa o GoalkeeperLocomotion controlar os parâmetros de locomoção quando em estados de posicionamento/recuperação
-                bool locoControlled = gkLocomotion != null &&
-                    (State == Estado.Posicionando || State == Estado.Recuperando) &&
-                    !diving && !humanControlled;
-
-                if (!locoControlled)
+                if (velocity.sqrMagnitude < 0.002f)
                 {
-                    if (velocity.sqrMagnitude < 0.002f)
-                    {
-                        velocity = Vector3.zero;
-                        float curLat = anim.GetFloat(LateralHash);
-                        float curFwd = anim.GetFloat(ForwardHash);
-                        anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
-                        anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.02f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 9f));
-                    }
-                    else
-                    {
-                        float latVel = Vector3.Dot(velocity, transform.right);
-                        float fwdVel = Vector3.Dot(velocity, transform.forward);
-                        anim.SetFloat(LateralHash, latVel * 1.75f, 0.10f, dt);
-                        anim.SetFloat(ForwardHash, fwdVel * 1.35f, 0.10f, dt);
-                    }
+                    velocity = Vector3.zero;
+                    float curLat = anim.GetFloat(LateralHash);
+                    float curFwd = anim.GetFloat(ForwardHash);
+                    anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
+                    anim.SetFloat(ForwardHash, Mathf.Abs(curFwd) < 0.02f ? 0f : Mathf.MoveTowards(curFwd, 0f, dt * 9f));
                 }
-                // Se locoControlled, o GoalkeeperLocomotion.LateUpdate cuida dos parâmetros
+                else
+                {
+                    float latVel = Mathf.Clamp(Vector3.Dot(velocity, transform.right) * 1.15f, -3.5f, 3.5f);
+                    float fwdVel = Mathf.Clamp(Vector3.Dot(velocity, transform.forward) * 1.1f, -2.2f, 4.5f);
+                    anim.SetFloat(LateralHash, latVel, 0.10f, dt);
+                    anim.SetFloat(ForwardHash, fwdVel, 0.10f, dt);
+                }
             }
 
             bool ready = State == Estado.Posicionando && !diving;
@@ -1932,7 +1925,7 @@ namespace Craquez
             if (anim == null || ball == null) return;
             if (State == Estado.Posicionando)
             {
-                anim.SetLookAtWeight(0.65f, 0f, 0.45f, 0f, 0f);
+                anim.SetLookAtWeight(0.65f, 0.12f, 0.55f, 0f, 0.25f);
                 anim.SetLookAtPosition(ball.transform.position);
             }
             else
@@ -1943,37 +1936,59 @@ namespace Craquez
         }
 
         /// <summary>
-        /// Mãos no mergulho/salto: o clipe GK_Mergulho cruza os braços em X na extensão (e o espelhamento para a
-        /// esquerda piora), parecendo mãos "embaralhadas". Na janela de extensão as duas mãos vão juntas para a bola
-        /// (ou para o ponto previsto): a mão do lado do mergulho por baixo, a outra por cima, as duas um pouco
-        /// atrás da bola, como um goleiro de verdade espalmando/encaixando.
+        /// Mãos nas defesas (mergulho, salto, soco e encaixe em pé):
+        /// guia as duas luvas suavemente até a bola na janela de contato sem travar os braços durante a locomoção Mixamo.
         /// </summary>
         void DiveHandsIK()
         {
-            bool dive = State == Estado.Defendendo && diving && anim != null;
             AnimatorStateInfo st = anim.GetCurrentAnimatorStateInfo(0);
-            bool clip = st.IsName("GK_Mergulho") || st.IsName("GK_Salto") || st.IsName("GK_Soco");
+            bool diveClip = State == Estado.Defendendo && diving && (st.IsName("GK_Mergulho") || st.IsName("GK_Salto") || st.IsName("GK_Soco"));
+            bool catchClip = State == Estado.Defendendo && !diving && st.IsName("GK_Defesa");
             float w = 0f;
-            if (dive && clip)
+            if (diveClip)
             {
                 float t = st.normalizedTime;
                 w = Mathf.Clamp01((t - 0.08f) / 0.17f) * (1f - Mathf.Clamp01((t - 0.72f) / 0.2f));
+            }
+            else if (catchClip)
+            {
+                float t = st.normalizedTime;
+                w = 0.6f * Mathf.Clamp01((t - 0.06f) / 0.14f) * (1f - Mathf.Clamp01((t - 0.55f) / 0.20f));
             }
             handIK = Mathf.MoveTowards(handIK, w, Time.deltaTime * 8f);
             if (handIK <= 0.001f)
             {
                 anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
                 anim.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+                anim.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
                 return;
             }
             Vector3 bpos = ball.transform.position;
             Vector3 target = (bpos - transform.position).sqrMagnitude < 9f || predictedHitPoint == Vector3.zero ? bpos : predictedHitPoint;
-            // não estica além do alcance real: o centro das mãos fica no máximo a ~1,05 m do ombro mais próximo
+            // não estica além do alcance real do braço a partir do peito
             Transform chestT = sockets != null && sockets.Chest != null ? sockets.Chest : transform;
             Vector3 fromChest = target - chestT.position;
-            float maxReach = 1.05f * Mathf.Max(0.5f, transform.lossyScale.y);
+            float maxReach = (catchClip ? 0.85f : 1.05f) * Mathf.Max(0.5f, transform.lossyScale.y);
             if (fromChest.magnitude > maxReach) target = chestT.position + fromChest.normalized * maxReach;
             target -= transform.forward * 0.06f;                              // mãos um pouco atrás da bola
+
+            if (catchClip)
+            {
+                Vector3 spread = transform.right * 0.11f;
+                Vector3 lTarget = target - spread;
+                Vector3 rTarget = target + spread;
+                anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, handIK);
+                anim.SetIKPositionWeight(AvatarIKGoal.RightHand, handIK);
+                anim.SetIKPosition(AvatarIKGoal.LeftHand, lTarget);
+                anim.SetIKPosition(AvatarIKGoal.RightHand, rTarget);
+                anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, handIK * 0.45f);
+                anim.SetIKHintPositionWeight(AvatarIKHint.RightElbow, handIK * 0.45f);
+                anim.SetIKHintPosition(AvatarIKHint.LeftElbow, Vector3.Lerp(chestT.position, lTarget, 0.5f) - transform.right * 0.22f - Vector3.up * 0.12f);
+                anim.SetIKHintPosition(AvatarIKHint.RightElbow, Vector3.Lerp(chestT.position, rTarget, 0.5f) + transform.right * 0.22f - Vector3.up * 0.12f);
+                return;
+            }
+
             float side = diveSide == 0f ? 1f : diveSide;                      // +1 = mergulho para a direita do goleiro
             Vector3 up = Vector3.up * 0.09f;
             Vector3 along = transform.right * side * 0.03f;

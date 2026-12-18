@@ -794,15 +794,16 @@ namespace Craquez.EditorTools
             ac.parameters = pars;
             var sm = ac.layers[0].stateMachine;
 
-            // animações nativas do goleiro (Goleiro/Jogadas sobre o próprio Goleiro.fbx: 1:1 sem torção de pés ou braços)
-            AnimationClip GkClip(string n) => Clip("Goleiro/Jogadas", n) ?? Clip("Goleiro", n);
-            var idle = GkClip("GK_Pronto") ?? GkClip("GK_Parado");
+            // Usa as animações gratuitas do Mixamo para goleiros (Animations/Goleiro/*.fbx, captura de movimento completa com braços/mãos livres),
+            // recorrendo a Goleiro/Jogadas apenas para clipes auxiliares que não existem no pacote Mixamo (ex.: GK_TiroDeMeta, GK_PegarBola).
+            AnimationClip GkClip(string n) => Clip("Goleiro", n) ?? Clip("Goleiro/Jogadas", n);
+            var idle = GkClip("GK_Pronto") ?? GkClip("GK_Espera");
             var left = GkClip("GK_DeslocarEsq");
             var right = GkClip("GK_DeslocarDir");
             var walkFwd = GkClip("GK_Andar");
             var runFwd = GkClip("GK_Correr");
             var walkBack = GkClip("GK_Recuar");
-            float sl = NativeSpeed(left, 1.35f), sr = NativeSpeed(right, 1.35f);
+            float sl = NativeSpeed(left, 1.45f), sr = NativeSpeed(right, 1.45f);
 
             BlendTree bt;
             var loco = ac.CreateBlendTreeInController("Locomocao", out bt, 0);
@@ -813,15 +814,15 @@ namespace Craquez.EditorTools
             bt.AddChild(idle, new Vector2(0f, 0f));
             bt.AddChild(left, new Vector2(-sl, 0f));
             bt.AddChild(right, new Vector2(sr, 0f));
-            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.25f));
+            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.4f));
             if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 3.8f));
-            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -1.45f));
+            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -1.5f));
             var gkCh = bt.children;
             if (gkCh.Length >= 3)
             {
-                gkCh[0].timeScale = 1.05f;
-                gkCh[1].timeScale = 1.25f;
-                gkCh[2].timeScale = 1.25f;
+                gkCh[0].timeScale = 1.0f;
+                gkCh[1].timeScale = 1.15f;
+                gkCh[2].timeScale = 1.15f;
             }
             bt.children = gkCh;
             sm.defaultState = loco;

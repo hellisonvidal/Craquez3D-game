@@ -50,7 +50,7 @@ namespace Craquez
                         clouds = 0.22f, rainRate = 0f, rainSpeed = 0f,
                         windBase = 1.0f, windGust = 1.4f, rollDecel = 1.15f, bounce = 0.62f,
                         puddles = 0, soakedAreas = 0, puddleDepth = 0f, puddleSize = 1f, rippleSpeed = 0f, ripplesPerSecond = 0f, wetness = 0f,
-                        lightning = false, floodlights = 0f, rainVolume = 0f, windVolume = 0.07f,
+                        lightning = false, floodlights = 0f, rainVolume = 0f, windVolume = 0f,
                         gkReaction = 0f, gkFumble = 0.04f, gkCatchSpeed = 21f, playerGrip = 1f, postProcess = "PP_Sol"
                     };
                 case Clima.Chuva:

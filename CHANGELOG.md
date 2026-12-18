@@ -2,6 +2,19 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.20.0] — 2026-12-18
+
+- **Arremesso lateral cobrado atrás da linha lateral (`MatchSession.cs`):**
+  - Aumentada a distância de posicionamento atrás da linha (`LateralBehindLine = 0,85 m`) e adicionada `PinLateralTakerBehindLine` para manter o cobrador com os dois pés fora de campo durante a mira, o afastamento dos adversários e toda a animação de arremesso — impedindo que inclinar o analógico para dentro faça o jogador invadir o campo antes de soltar a bola.
+  - Exigida chegada real atrás da linha na etapa `LevandoBola` e adicionada janela curta de tolerância (`throwInGraceUntil`) ao lançar a bola para dentro do campo, evitando saída lateral falsa no instante do arremesso.
+- **Limpeza da movimentação e animações Mixamo gratuitas para goleiros (`CraquezSetup.cs`, `GoalkeeperAI.cs`, `GoalkeeperLocomotion.cs`):**
+  - Removido o componente legado `GoalkeeperLocomotion` que criava um segundo `Animator` vazio na raiz do goleiro, sequestrava os parâmetros `Lateral`/`Forward` e tentava aplicar IK em `LateUpdate` — o que deixava o goleiro deslizando congelado sem mexer as mãos.
+  - `CreateKeeperController()` agora prioriza os 19 clipes gratuitos de captura de movimento do Mixamo em `Assets/Craquez/Animations/Goleiro/*.fbx` (`GK_Pronto`, `GK_DeslocarEsq`, `GK_DeslocarDir`, `GK_Andar`, `GK_Correr`, `GK_Recuar`, `GK_Mergulho`, `GK_Salto`, `GK_Defesa`, `GK_Soco`, `GK_Levantar`, `GK_Lancar`, `GK_Chutao` etc.), com braços e mãos livres e naturais.
+  - `GoalkeeperAI` agora seleciona explicitamente o `Animator` Humanoid do filho `Modelo`, dirige diretamente a BlendTree 2D (`Locomocao`) e aplica IK suave nas luvas tanto nos mergulhos/saltos quanto nos encaixes em pé (`GK_Defesa`).
+- **Remoção do ruído incômodo de fundo (`ProceduralAudio.cs`, `WeatherSystem.cs`):**
+  - Removidos o loop e as rajadas de ruído branco filtrado que simulavam torcida (`CrowdSample`, `CheerSample`, `FonteTorcida`, `FonteTorcidaReacao`), mantendo o áudio da partida limpo (apito, chute, trave, rede, quique e clima).
+  - Zerado o chiado residual de vento no clima ensolarado (`Clima.Sol`: `windVolume = 0`).
+
 ## [1.19.0] — 2026-12-17
 
 - **Correção definitiva do sumiço de jogadores, goleiros e árbitros em campo (`KitFactory.cs`, `MatchData.cs`, `MatchSession.cs`, `AppFlow.cs`):**
