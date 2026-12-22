@@ -698,9 +698,10 @@ namespace Craquez
                     activeKickState = "Cabeceio";
                 if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.05f, 0, 0f);
 
-                float passContact = passLofted ? 0.21f : 0.14f;
+                // a bola só sai quando o pé encosta: o contato é decidido pela animação; este é apenas o limite de segurança
+                float passContact = passLofted ? 0.50f : 0.42f;
                 kickFallbackContactAt = Time.time + passContact;
-                lockMoveUntil = Time.time + passContact + (passLofted ? 0.20f : 0.14f);
+                lockMoveUntil = Time.time + passContact + 0.16f;
                 return;
             }
 
@@ -714,9 +715,9 @@ namespace Craquez
             }
             if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.07f, 0, 0f);
 
-            float fallback = kickType == TipoChute.Colocado ? 0.34f : (kickType == TipoChute.Cavadinha ? 0.28f : 0.24f);
+            float fallback = kickType == TipoChute.Colocado ? 0.62f : (kickType == TipoChute.Cavadinha ? 0.55f : 0.52f);
             kickFallbackContactAt = Time.time + fallback;
-            lockMoveUntil = Time.time + fallback + 0.28f;
+            lockMoveUntil = Time.time + fallback + 0.22f;
         }
 
         /// <summary>
@@ -727,8 +728,8 @@ namespace Craquez
         {
             if (!kickPending) return;
 
-            float minNorm = passPending ? (passLofted ? 0.28f : 0.22f) : (kickType == TipoChute.Colocado ? 0.36f : 0.26f);
-            float maxNorm = minNorm + 0.28f;
+            float minNorm = passPending ? (passLofted ? 0.36f : 0.32f) : (kickType == TipoChute.Colocado ? 0.42f : 0.38f);
+            float maxNorm = minNorm + 0.30f;
             bool inImpactWindow = false;
             if (anim != null && !string.IsNullOrEmpty(activeKickState))
             {
@@ -749,7 +750,7 @@ namespace Craquez
             bool footForward = true;
             if (activeKickState != "Cabeceio" && activeKickState != "Voleio" && (rToe != null || lToe != null))
             {
-                float thr = (passPending ? 0.06f : 0.11f) * Mathf.Max(0.75f, transform.lossyScale.y);
+                float thr = (passPending ? 0.10f : 0.15f) * Mathf.Max(0.75f, transform.lossyScale.y);
                 float fR = rToe != null ? Vector3.Dot(rToe.position - transform.position, transform.forward) : -1f;
                 float fL = lToe != null ? Vector3.Dot(lToe.position - transform.position, transform.forward) : -1f;
                 footForward = Mathf.Max(fR, fL) > thr;

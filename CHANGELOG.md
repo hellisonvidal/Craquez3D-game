@@ -2,6 +2,11 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.23.0] — 2026-12-22
+- **Chutes e passes sincronizados:** a bola só sai quando o pé alcança a janela de contato da animação (limite de segurança bem mais tardio, janela de impacto reajustada).
+- **Saída de bola:** o cobrador já começa parado e em posição fixa junto à bola, apenas girando o corpo, até o passe.
+- **Novos menus do Amistoso:** primeiro "Escolha dos times" (seu clube, adversário, mando de campo) e depois "Configurações da partida" (clima, duração, dificuldade, VAR, tática da equipe, exibição), com botões Continuar/Voltar/Iniciar.
+
 ## [1.22.0] — 2026-12-22
 - **Amistoso:** "Jogo-treino" renomeado para "Amistoso" em todos os menus e botões.
 - **Câmera:** nova câmera "Rente ao Jogo" (muito próxima e baixa), disponível no ciclo de câmeras.

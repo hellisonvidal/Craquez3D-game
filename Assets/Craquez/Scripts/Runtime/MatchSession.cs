@@ -2187,6 +2187,20 @@ namespace Craquez
             }
         }
 
+        /// <summary>Saída de bola: cobrador imóvel em posição fixa junto à bola (só gira o corpo para ela) até o passe.</summary>
+        void PinKickoffTaker(Reinicio r, MatchPlayer tk)
+        {
+            if (r == null || tk == null || tk.pc == null) return;
+            Vector3 stand = TakerStand(r);
+            if (Flat(tk.Pos - stand).magnitude > 0.05f) tk.pc.Teleport(stand, r.spot);
+            tk.pc.aiMoveWorld = Vector3.zero;
+            tk.pc.aiSprint = false;
+            tk.pc.jockeyMode = false;
+            Vector3 faceBall = Flat(r.spot - tk.Pos);
+            if (faceBall.sqrMagnitude > 0.004f)
+                tk.transform.rotation = Quaternion.RotateTowards(tk.transform.rotation, Quaternion.LookRotation(faceBall.normalized), 360f * Time.deltaTime);
+        }
+
         void PinCornerTakerAtRunUp(Reinicio r, MatchPlayer tk)
         {
             if (r == null || tk == null || tk.pc == null) return;
@@ -2588,6 +2602,9 @@ namespace Craquez
             }
 
             Vector3 stand = TakerStand(r);
+            // saída de bola: o cobrador já começa parado ao lado da bola, sem caminhar até ela
+            if (r.tipo == TipoReinicio.Saida && !r.takerArrived && Flat(tk.Pos - stand).magnitude > 0.05f)
+                tk.pc.Teleport(stand, r.spot);
             float d = Flat(tk.Pos - stand).magnitude;
             if (!r.takerArrived)
             {
@@ -2655,6 +2672,10 @@ namespace Craquez
             else if (r.tipo == TipoReinicio.Escanteio)
             {
                 PinCornerTakerAtRunUp(r, tk);
+            }
+            else if (r.tipo == TipoReinicio.Saida)
+            {
+                PinKickoffTaker(r, tk);
             }
 
             bool ready = Time.time >= r.executeAt;
