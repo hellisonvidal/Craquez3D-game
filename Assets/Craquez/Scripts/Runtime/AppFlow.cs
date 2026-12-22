@@ -360,7 +360,7 @@ namespace Craquez
                 if (it.change != null) it.change(dh);
                 else if (tela == Tela.Partida && it.tipo == Tipo.Botao)
                 {
-                    // alterna entre INICIAR JOGO-TREINO e VOLTAR
+                    // alterna entre INICIAR AMISTOSO e VOLTAR
                     for (int i = 0; i < items.Count; i++)
                         if (i != sel && items[i].tipo == Tipo.Botao) { sel = i; break; }
                 }
@@ -440,7 +440,7 @@ namespace Craquez
             {
                 case Tela.Principal:
                     if (match != null)
-                        items.Add(new Item { label = "JOGO-TREINO", desc = "11 contra 11: jogo completo com árbitro, regras, clima e IA tática • escolha seu time", activate = () => Go(Tela.Partida) });
+                        items.Add(new Item { label = "AMISTOSO", desc = "11 contra 11: jogo completo com árbitro, regras, clima e IA tática • escolha seu time", activate = () => Go(Tela.Partida) });
                     if (match != null)
                         items.Add(new Item { label = "CAMPEONATO / COPA", desc = "Tabela salva • 32 clubes • enfrente a temporada ou o mata-mata", activate = () => { comp = Competition.Carregar(GameSettings.CompeticaoSalva); Go(Tela.Competicao); } });
                     items.Add(new Item { label = "ARENA DE TREINO", desc = "Finalização contra o goleiro • escolha o clima e quem você controla", activate = () => Go(Tela.Arena) });
@@ -458,7 +458,7 @@ namespace Craquez
                         }
                         items.Add(new Item { label = "NOVO CAMPEONATO", desc = "8 clubes, pontos corridos, turno único", activate = () => NovaCompeticao(TipoCompeticao.Campeonato, 8) });
                         items.Add(new Item { label = "NOVA COPA", desc = "16 clubes, mata-mata (empate vai para os pênaltis)", activate = () => NovaCompeticao(TipoCompeticao.Copa, 16) });
-                        items.Add(new Item { label = "VOLTAR", desc = "Seu clube: " + TeamCatalog.Obter(GameSettings.ClubeUsuario).nome + " (troque em Jogo-treino)", activate = () => Go(Tela.Principal) });
+                        items.Add(new Item { label = "VOLTAR", desc = "Seu clube: " + TeamCatalog.Obter(GameSettings.ClubeUsuario).nome + " (troque em Amistoso)", activate = () => Go(Tela.Principal) });
                     }
                     break;
 
@@ -520,7 +520,7 @@ namespace Craquez
                     });
                     items.Add(new Item { column = 1, label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { column = 1, label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
-                    items.Add(new Item { column = 0, label = "INICIAR JOGO-TREINO", tipo = Tipo.Botao, activate = StartMatch });
+                    items.Add(new Item { column = 0, label = "INICIAR AMISTOSO", tipo = Tipo.Botao, activate = StartMatch });
                     items.Add(new Item { column = 1, label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
                     break;
 
@@ -623,7 +623,7 @@ namespace Craquez
                         activate = () => { if (updater == null) return; if (updater.UpdateRequired) Go(Tela.Atualizacao); else updater.Check(); }
                     });
                     items.Add(new Item { column = 1, label = "Versão instalada", tipo = Tipo.Info, value = () => "v" + Application.version });
-                    items.Add(new Item { section = "JOGO-TREINO", column = 1, label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
+                    items.Add(new Item { section = "AMISTOSO", column = 1, label = "Mini mapa", tipo = Tipo.Alternar, on = () => GameSettings.MiniMapa, change = d => GameSettings.MiniMapa = !GameSettings.MiniMapa });
                     items.Add(new Item { column = 1, label = "Nomes dos jogadores", tipo = Tipo.Alternar, on = () => GameSettings.NomesJogadores, change = d => GameSettings.NomesJogadores = !GameSettings.NomesJogadores });
                     items.Add(new Item { column = 0, label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(configBack) });
                     break;
@@ -1064,7 +1064,7 @@ namespace Craquez
             Backdrop(W, H, W * 0.75f);
             float x0 = 70 * S;
             float intro = UiKit.EaseOut(telaTime / 0.4f);
-            UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), "JOGO-TREINO  •  11 x 11", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
+            UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), "AMISTOSO  •  11 x 11", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
             UiKit.Text(new Rect(x0, 92 * S, W - x0 * 2f, 34 * S), "32 clubes • árbitro e dois assistentes • regras completas", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
 
             // barra fixa no rodapé (sempre visível acima das dicas do footer)
@@ -1084,7 +1084,7 @@ namespace Craquez
                 var it = items[i];
                 if (it.tipo == Tipo.Botao)
                 {
-                    if (it.label == "INICIAR JOGO-TREINO") startIdx = i; else backIdx = i;
+                    if (it.label == "INICIAR AMISTOSO") startIdx = i; else backIdx = i;
                     continue;
                 }
                 int c = Mathf.Clamp(it.column, 0, 1);
@@ -1102,7 +1102,7 @@ namespace Craquez
                 y[c] += rowH + rowGap;
             }
 
-            // barra de botões fixa: INICIAR JOGO-TREINO (grande) + VOLTAR
+            // barra de botões fixa: INICIAR AMISTOSO (grande) + VOLTAR
             float startW = Mathf.Min(560 * S, (W - x0 * 2f) * 0.58f);
             float backW = Mathf.Min(300 * S, (W - x0 * 2f) * 0.32f);
             for (int k = 0; k < 2; k++)
@@ -1117,7 +1117,7 @@ namespace Craquez
                 UiKit.ShadowRect(b, 14 * S, 0.5f);
                 UiKit.RoundRect(b, start ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
                 UiKit.RoundBorder(b, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
-                UiKit.Text(b, start ? "INICIAR JOGO-TREINO  ›" : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
+                UiKit.Text(b, start ? "INICIAR AMISTOSO  ›" : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
                 if (ui.Hit(b)) { sel = idx; Activate(items[idx]); }
             }
         }

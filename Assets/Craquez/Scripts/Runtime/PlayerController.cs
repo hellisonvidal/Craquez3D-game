@@ -678,6 +678,14 @@ namespace Craquez
             return true;
         }
 
+        bool BallNearForHeader()
+        {
+            if (ball == null) return false;
+            Vector3 d = ball.transform.position - transform.position;
+            d.y = 0f;
+            return d.magnitude < 1.5f;
+        }
+
         void BeginKick()
         {
             kickPending = true;
@@ -686,7 +694,7 @@ namespace Craquez
             if (passPending)
             {
                 activeKickState = passLofted ? "ChuteColocado" : "ChuteRasteiro";
-                if (ball != null && !ball.Grounded && ball.transform.position.y > 1.35f)
+                if (ball != null && !ball.Grounded && ball.transform.position.y > 1.35f && BallNearForHeader())
                     activeKickState = "Cabeceio";
                 if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.05f, 0, 0f);
 
@@ -701,7 +709,7 @@ namespace Craquez
                               (kickType == TipoChute.Rasteiro ? "ChuteRasteiro" : "ChuteForte"));
             if (ball != null && !ball.Grounded)
             {
-                if (ball.transform.position.y > 1.35f) activeKickState = "Cabeceio";
+                if (ball.transform.position.y > 1.35f && BallNearForHeader()) activeKickState = "Cabeceio";
                 else if (ball.transform.position.y > 0.82f && kickType == TipoChute.Forte) activeKickState = "Voleio";
             }
             if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.07f, 0, 0f);
@@ -1348,8 +1356,9 @@ namespace Craquez
                 if (otherPc != null)
                 {
                     // Separação dividida pela razão inversa das massas (o mais pesado cede menos terreno)
-                    result += nrm * ((overlap + 0.01f) * share);
-                    Vector3 otherPos = otherPc.transform.position - nrm * ((overlap + 0.01f) * (1f - share));
+                    float soft = Mathf.Min(overlap, 0.18f); // separação gradual: sem teleporte entre corpos
+                    result += nrm * ((soft + 0.01f) * share);
+                    Vector3 otherPos = otherPc.transform.position - nrm * ((soft + 0.01f) * (1f - share));
                     otherPos.x = Mathf.Clamp(otherPos.x, -(Arena.FenceX - 1f), Arena.FenceX - 1f);
                     otherPos.z = Mathf.Clamp(otherPos.z, -(Arena.FenceZ - 1f), Arena.FenceZ - 1f);
                     otherPos.y = 0f;
@@ -1357,7 +1366,7 @@ namespace Craquez
                 }
                 else
                 {
-                    result += nrm * (overlap + 0.01f);
+                    result += nrm * (Mathf.Min(overlap, 0.25f) + 0.01f);
                 }
 
                 // Troca bilateral de quantidade de movimento (choque parcialmente inelástico)

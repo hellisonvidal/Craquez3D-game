@@ -712,8 +712,8 @@ namespace Craquez
                 }
                 else
                 {
-                    float latVel = Mathf.Clamp(Vector3.Dot(velocity, transform.right) * 1.15f, -3.5f, 3.5f);
-                    float fwdVel = Mathf.Clamp(Vector3.Dot(velocity, transform.forward) * 1.1f, -2.2f, 4.5f);
+                    float latVel = Mathf.Clamp(Vector3.Dot(velocity, transform.right), -3.5f, 3.5f);
+                    float fwdVel = Mathf.Clamp(Vector3.Dot(velocity, transform.forward), -2.2f, 4.5f);
                     anim.SetFloat(LateralHash, latVel, 0.10f, dt);
                     anim.SetFloat(ForwardHash, fwdVel, 0.10f, dt);
                 }
@@ -1975,6 +1975,26 @@ namespace Craquez
                 float t = st.normalizedTime;
                 w = 0.6f * Mathf.Clamp01((t - 0.06f) / 0.14f) * (1f - Mathf.Clamp01((t - 0.55f) / 0.20f));
             }
+            // bola encaixada: as duas luvas seguram a bola nas laterais (não flutua à frente do peito)
+            bool holdPose = State == Estado.ComBola && ball.IsHeld && !diving &&
+                            !st.IsName("GK_Lancar") && !st.IsName("GK_Chutao") && !st.IsName("GK_Levantar") && !st.IsName("GK_Caido");
+            if (holdPose)
+            {
+                Vector3 bc = ball.transform.position;
+                Vector3 sp = transform.right * 0.12f;
+                Transform ch = sockets != null && sockets.Chest != null ? sockets.Chest : transform;
+                holdIK = Mathf.MoveTowards(holdIK, 1f, Time.deltaTime * 6f);
+                anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, holdIK);
+                anim.SetIKPositionWeight(AvatarIKGoal.RightHand, holdIK);
+                anim.SetIKPosition(AvatarIKGoal.LeftHand, bc - sp);
+                anim.SetIKPosition(AvatarIKGoal.RightHand, bc + sp);
+                anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, holdIK * 0.5f);
+                anim.SetIKHintPositionWeight(AvatarIKHint.RightElbow, holdIK * 0.5f);
+                anim.SetIKHintPosition(AvatarIKHint.LeftElbow, Vector3.Lerp(ch.position, bc - sp, 0.5f) - transform.right * 0.2f - Vector3.up * 0.15f);
+                anim.SetIKHintPosition(AvatarIKHint.RightElbow, Vector3.Lerp(ch.position, bc + sp, 0.5f) + transform.right * 0.2f - Vector3.up * 0.15f);
+                return;
+            }
+            holdIK = Mathf.MoveTowards(holdIK, 0f, Time.deltaTime * 8f);
             handIK = Mathf.MoveTowards(handIK, w, Time.deltaTime * 8f);
             if (handIK <= 0.001f)
             {
@@ -2027,5 +2047,6 @@ namespace Craquez
         }
 
         float handIK;
+        float holdIK;
     }
 }

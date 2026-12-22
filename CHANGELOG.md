@@ -2,6 +2,14 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.22.0] — 2026-12-22
+- **Amistoso:** "Jogo-treino" renomeado para "Amistoso" em todos os menus e botões.
+- **Câmera:** nova câmera "Rente ao Jogo" (muito próxima e baixa), disponível no ciclo de câmeras.
+- **Cabeceio:** jogadores só pulam para cabecear com a bola realmente alta e ao alcance.
+- **Goleiro:** as duas luvas seguram a bola encaixada (sem bola flutuando e braços abertos); mapeamento de velocidade da caminhada ajustado para não deslizar.
+- **Condução/locomoção:** em velocidades baixas o jogador mantém o passo de caminhada com ritmo proporcional (sem deslizar).
+- **Colisões:** separação entre jogadores gradual, sem deslocamentos bruscos.
+
 ## [1.21.0] — 2026-12-18
 
 - **Movimentação, quedas e levantadas dos jogadores 100% Mixamo (`CraquezSetup.cs`, `PlayerController.cs`):**

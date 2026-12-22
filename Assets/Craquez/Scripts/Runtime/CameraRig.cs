@@ -8,11 +8,11 @@ namespace Craquez
     /// </summary>
     public class CameraRig : MonoBehaviour
     {
-        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10, EstadioProximo = 11 }
+        public enum Modo { AtrasDoJogador = 0, Dinamica = 1, TV = 2, Aerea = 3, AtrasDoGol = 4, Goleiro = 5, Menu = 6, VisaoJogador = 7, Comemoracao = 8, LateralProxima = 9, Estadio = 10, EstadioProximo = 11, RenteAoJogo = 12 }
 
-        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol };
-        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.Estadio, Modo.EstadioProximo, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
-        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.EstadioProximo, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.Aerea, Modo.Dinamica };
+        public static readonly Modo[] ModosAtacante = { Modo.AtrasDoJogador, Modo.RenteAoJogo, Modo.Estadio, Modo.EstadioProximo, Modo.Dinamica, Modo.TV, Modo.LateralProxima, Modo.Aerea, Modo.AtrasDoGol };
+        public static readonly Modo[] ModosGoleiro = { Modo.Goleiro, Modo.RenteAoJogo, Modo.Estadio, Modo.EstadioProximo, Modo.AtrasDoGol, Modo.TV, Modo.LateralProxima, Modo.Aerea };
+        public static readonly Modo[] ModosPartida = { Modo.Estadio, Modo.RenteAoJogo, Modo.EstadioProximo, Modo.TV, Modo.LateralProxima, Modo.AtrasDoJogador, Modo.Aerea, Modo.Dinamica };
 
         public static string Nome(Modo m)
         {
@@ -20,6 +20,7 @@ namespace Craquez
             {
                 case Modo.Estadio: return "Estádio Panorâmica";
                 case Modo.EstadioProximo: return "Estádio Próxima";
+                case Modo.RenteAoJogo: return "Rente ao Jogo (muito próxima)";
                 case Modo.AtrasDoJogador: return "Atrás do Atacante";
                 case Modo.Dinamica: return "Dinâmica (baixa)";
                 case Modo.TV: return "Transmissão TV";
@@ -175,6 +176,18 @@ namespace Craquez
                         fov = Mathf.Lerp(27.5f, 24.5f, boxZoom);
                         break;
                     }
+                case Modo.RenteAoJogo:
+                    {
+                        // câmera bem próxima: baixa, logo atrás e ao lado da ação, jogadores em tamanho grande
+                        Vector3 fo = new Vector3(ad, 0f, 0f);
+                        Vector3 focus = bp + ballLead * 0.6f + new Vector3(peek.x * 3f, 0f, peek.y * 2f);
+                        focus.y = 0.9f;
+                        pos = focus - fo * 7.5f + new Vector3(0f, 3.4f, -3.2f);
+                        ClampInsideFence(ref pos);
+                        look = focus + fo * 3.2f;
+                        fov = 52f;
+                        break;
+                    }
                 case Modo.LateralProxima:
                     {
                         // câmera lateral próxima com zoom reforçado: jogadores grandes e nítidos vendo os dois lados de frente
@@ -318,7 +331,7 @@ namespace Craquez
             newPos.y = pos.y + 5.5f * b;
 
             // câmeras que ficam dentro do estádio não podem atravessar a cerca
-            if (mode == Modo.LateralProxima || mode == Modo.Dinamica || mode == Modo.Aerea ||
+            if (mode == Modo.RenteAoJogo || mode == Modo.LateralProxima || mode == Modo.Dinamica || mode == Modo.Aerea ||
                 mode == Modo.AtrasDoGol || mode == Modo.Goleiro || mode == Modo.AtrasDoJogador)
                 ClampInsideFence(ref newPos);
 

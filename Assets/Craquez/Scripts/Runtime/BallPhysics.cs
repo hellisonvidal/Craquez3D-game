@@ -520,7 +520,7 @@ namespace Craquez
             if (panel != null && panel.net != null) panel.net.Bulge(point, c.relativeVelocity);
             if (OnImpact != null) OnImpact(point, speed, c.collider);
 
-            // Particle & Audio: Impact effects (funciona tanto no Treino quanto no Jogo-treino 11x11)
+            // Particle & Audio: Impact effects (funciona tanto no Treino quanto no Amistoso 11x11)
             if (Time.time - lastImpactTime > 0.08f)
             {
                 lastImpactTime = Time.time;

@@ -1672,13 +1672,14 @@ namespace Craquez
 
         void CheckHeaders(Vector3 b)
         {
-            if (Time.time < headerCooldown || b.y > 2.7f) return;
+            // só cabeceia com a bola realmente alta e ao alcance (evita pulos sem bola por perto)
+            if (Time.time < headerCooldown || b.y > 2.7f || b.y < 1.2f) return;
             MatchPlayer best = null; float bs = -9f;
             foreach (var m in all)
             {
                 if (m.pc == null || !m.Disponivel) continue;
                 float d = Flat(b - m.Pos).magnitude;
-                if (d > 0.95f) continue;
+                if (d > 0.8f) continue;
                 float jumpReach = 1.85f * m.transform.localScale.y + 0.45f * m.atr.cabeceio;
                 if (b.y > jumpReach + 0.3f) continue;
                 float s = m.atr.cabeceio * 0.6f + m.atr.forca * 0.3f + Random.value * 0.4f - d;
