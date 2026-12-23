@@ -1976,7 +1976,7 @@ namespace Craquez
                 w = 0.6f * Mathf.Clamp01((t - 0.06f) / 0.14f) * (1f - Mathf.Clamp01((t - 0.55f) / 0.20f));
             }
             // bola encaixada: as duas luvas seguram a bola nas laterais (não flutua à frente do peito)
-            bool holdPose = State == Estado.ComBola && ball.IsHeld && !diving &&
+            bool holdPose = State == Estado.ComBola && ball.IsHeld &&
                             !st.IsName("GK_Lancar") && !st.IsName("GK_Chutao") && !st.IsName("GK_Levantar") && !st.IsName("GK_Caido");
             if (holdPose)
             {

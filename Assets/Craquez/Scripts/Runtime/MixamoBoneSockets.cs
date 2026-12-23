@@ -244,16 +244,16 @@ namespace Craquez
             if (Hand_L != null && Hand_R != null)
             {
                 Vector3 handsCenter = (LeftPalmCenter + RightPalmCenter) * 0.5f;
-                if (Chest != null)
-                {
-                    Vector3 chestFront = Chest.position + transform.forward * 0.28f;
-                    GK_CatchSocket.position = Vector3.Lerp(handsCenter, chestFront, 0.25f);
-                }
-                else
-                {
-                    GK_CatchSocket.position = handsCenter;
-                }
+                // bola exatamente entre as palmas (sem puxar para o peito), para as mãos realmente segurarem a bola
+                GK_CatchSocket.position = handsCenter;
                 GK_CatchSocket.rotation = transform.rotation;
+                // este componente roda depois da bola: sincroniza a bola presa já na posição final das mãos (sem atraso de 1 quadro)
+                var bp = BallPhysics.Instance;
+                if (bp != null && bp.IsHeld && bp.Holder == GK_CatchSocket)
+                {
+                    bp.Body.position = handsCenter;
+                    bp.transform.position = handsCenter;
+                }
             }
             else if (Chest != null)
             {

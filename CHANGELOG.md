@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.24.0] — 2026-12-23
+- **Condução de bola:** toques cadenciados conforme a velocidade (um a cada ~2 passadas), empurrão menor e guia mais suave entre toques, para a bola rolar à frente do pé em vez de ficar grudada.
+- **Goleiro:** a bola encaixada fica exatamente entre as palmas (sem puxar para o peito), sincronizada sem atraso de quadro, e as luvas seguram a bola também após defesas com mergulho.
+
 ## [1.23.0] — 2026-12-22
 - **Chutes e passes sincronizados:** a bola só sai quando o pé alcança a janela de contato da animação (limite de segurança bem mais tardio, janela de impacto reajustada).
 - **Saída de bola:** o cobrador já começa parado e em posição fixa junto à bola, apenas girando o corpo, até o passe.

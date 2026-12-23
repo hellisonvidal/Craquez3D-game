@@ -1093,10 +1093,10 @@ namespace Craquez
             // Entre um toque e outro da passada, guia suavemente sem travar o rolamento natural na grama
             if (now < nextTouchAt && !sharpTurn && toIdeal.magnitude < 0.6f)
             {
-                float guideGain = sprintHeld ? 5.2f : 6.8f;
+                float guideGain = sprintHeld ? 3.2f : 4.0f;
                 Vector3 guideVel = velocity + toIdeal * guideGain;
                 guideVel.y = 0f;
-                Vector3 nv = Vector3.MoveTowards(flatBv, guideVel, (sprintHeld ? 15f : 20f) * grip * dt);
+                Vector3 nv = Vector3.MoveTowards(flatBv, guideVel, (sprintHeld ? 9f : 12f) * grip * dt);
                 Compat.SetVelocity(ball.Body, new Vector3(nv.x, Mathf.Min(bv.y, 0.2f), nv.z));
                 if (nv.sqrMagnitude > 0.02f)
                     ball.Body.angularVelocity = Vector3.Cross(Vector3.up, nv) / Arena.BallRadius;
@@ -1114,16 +1114,17 @@ namespace Craquez
             // Toque cadenciado da chuteira na bola: leve impulso à frente que decai naturalmente pelo atrito da grama
             float runAlign = spd > 0.2f ? Mathf.Max(0.25f, Vector3.Dot(velocity.normalized, wd)) : 1f;
             float carrySpeed = Mathf.Max(spd * runAlign, wm * (sprintHeld ? sprintSpeed : jogSpeed) * 0.85f);
-            float touchPush = sprintHeld ? Random.Range(1.2f, 1.6f) : Random.Range(0.7f, 1.0f);
+            float touchPush = sprintHeld ? Random.Range(0.9f, 1.2f) : Random.Range(0.5f, 0.75f);
             if (sharpTurn) { carrySpeed *= 0.78f; touchPush = 0.7f; }
 
-            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * 3.0f;
+            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * 2.0f;
             vTouch.y = 0f;
             Compat.SetVelocity(ball.Body, new Vector3(vTouch.x, Mathf.Min(bv.y, 0.2f), vTouch.z));
             ball.Body.angularVelocity = Vector3.Cross(Vector3.up, vTouch) / Arena.BallRadius;
 
             // Cadência adaptativa: mais toques em sprint, menos em trote
-            float cadence = sprintHeld ? 0.25f : 0.22f;
+            // um toque a cada ~2 passadas: mais lento em baixa velocidade, mais rápido em corrida
+            float cadence = Mathf.Lerp(0.40f, 0.26f, Mathf.Clamp01(spd / Mathf.Max(1f, sprintSpeed)));
             // Variação natural da cadência (±4%)
             float cadenceVar = Random.Range(0.96f, 1.04f);
             lastTouchAt = now;
