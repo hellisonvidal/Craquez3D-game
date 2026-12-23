@@ -40,7 +40,6 @@ namespace Craquez
         public Rigidbody Body { get; private set; }
         public SphereCollider Sphere { get; private set; }
         public float LastKickTime { get; private set; } = -10f;
-        public Transform Holder { get { return holder; } }
         public bool IsHeld { get { return holder != null; } }
         public Transform Holder { get { return holder; } }
         public Vector3 Velocity { get { return Body.isKinematic ? Vector3.zero : Compat.GetVelocity(Body); } }
