@@ -2,6 +2,10 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.25.0] — 2026-12-23
+- **Pés sem deslizar (jogadores e árbitros):** a calibração da locomoção media só o tornozelo e subestimava a passada das corridas (ex.: Disparada 2,9 m/s, Trote 1,5 m/s), fazendo a animação ficar lenta para a velocidade real. Agora mede o ponto de apoio real (calcanhar ou ponta) com o dobro de amostras e valida cada clipe numa faixa plausível (Andar 1,1–1,9; Trote 2,6–4,2; Correr 4,4–6,8; Disparada 6,4–9,5 m/s).
+- **Goleiros sem deslizar:** o blend 2D (frente, trás, lados) passou a ser calibrado pela passada real de cada clipe Mixamo; a velocidade é dividida pela escala do corpo, a reprodução acelera acima da passada do clipe e o deslocamento lateral fica limitado ao que a animação consegue acompanhar.
+
 ## [1.24.0] — 2026-12-23
 - **Condução de bola:** toques cadenciados conforme a velocidade (um a cada ~2 passadas), empurrão menor e guia mais suave entre toques, para a bola rolar à frente do pé em vez de ficar grudada.
 - **Goleiro:** a bola encaixada fica exatamente entre as palmas (sem puxar para o peito), sincronizada sem atraso de quadro, e as luvas seguram a bola também após defesas com mergulho.

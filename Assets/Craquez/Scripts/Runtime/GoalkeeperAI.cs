@@ -70,6 +70,8 @@ namespace Craquez
 
         [Header("Física de Locomoção e Arco (GK_Alert)")]
         public float maxShuffleSpeed = 4.5f;
+        [Tooltip("Velocidade real (m/s) da passada de cada clipe do blend 2D, calibrada no CraquezSetup.")]
+        public float locoShuffleSpeed = 1.45f, locoWalkSpeed = 1.4f, locoRunSpeed = 3.8f, locoBackSpeed = 1.5f;
         public float shuffleAcceleration = 18f;
         public float shuffleDeceleration = 25f;
 
@@ -705,6 +707,7 @@ namespace Craquez
                 if (velocity.sqrMagnitude < 0.002f)
                 {
                     velocity = Vector3.zero;
+                    gkLocoRate = 1f;
                     float curLat = anim.GetFloat(LateralHash);
                     float curFwd = anim.GetFloat(ForwardHash);
                     anim.SetFloat(LateralHash, Mathf.Abs(curLat) < 0.02f ? 0f : Mathf.MoveTowards(curLat, 0f, dt * 9f));
@@ -712,11 +715,20 @@ namespace Craquez
                 }
                 else
                 {
-                    float latVel = Mathf.Clamp(Vector3.Dot(velocity, transform.right), -3.5f, 3.5f);
-                    float fwdVel = Mathf.Clamp(Vector3.Dot(velocity, transform.forward), -2.2f, 4.5f);
-                    anim.SetFloat(LateralHash, latVel, 0.10f, dt);
-                    anim.SetFloat(ForwardHash, fwdVel, 0.10f, dt);
+                    // velocidade local dividida pela escala do corpo (pernas maiores cobrem mais chão por passada)
+                    float bodySc = Mathf.Max(0.5f, transform.localScale.y);
+                    float latVel = Vector3.Dot(velocity, transform.right) / bodySc;
+                    float fwdVel = Vector3.Dot(velocity, transform.forward) / bodySc;
+                    // limita os parâmetros à borda do blend (posição = passada real de cada clipe)
+                    float latMax = Mathf.Max(0.5f, locoShuffleSpeed), fwdMax = Mathf.Max(0.5f, locoRunSpeed), backMax = Mathf.Max(0.5f, locoBackSpeed);
+                    anim.SetFloat(LateralHash, Mathf.Clamp(latVel, -latMax, latMax), 0.08f, dt);
+                    anim.SetFloat(ForwardHash, Mathf.Clamp(fwdVel, -backMax, fwdMax), 0.08f, dt);
+                    // acima da passada do clipe acelera a reprodução para os pés acompanharem o chão
+                    float over = Mathf.Max(Mathf.Abs(latVel) / latMax, fwdVel >= 0f ? fwdVel / fwdMax : -fwdVel / backMax);
+                    gkLocoRate = Mathf.Clamp(over, 1f, 1.7f);
                 }
+                bool inLoco = !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).IsName("Locomocao");
+                anim.speed = Mathf.MoveTowards(anim.speed, inLoco ? gkLocoRate : 1f, dt * 4f);
             }
 
             bool ready = State == Estado.Posicionando && !diving;
@@ -2047,6 +2059,7 @@ namespace Craquez
         }
 
         float handIK;
+        float gkLocoRate = 1f;
         float holdIK;
     }
 }

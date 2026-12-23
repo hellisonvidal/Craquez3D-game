@@ -84,6 +84,7 @@ namespace Craquez.EditorTools
                 Progress(interactive, "Calibrando a locomoção...", 0.7f);
                 CalibrateLocomotion(playerCtrl, playerPrefab);
                 CalibrateLocomotion(refCtrl, refereePrefab);
+                CalibrateKeeperLocomotion(keeperCtrl, keeperPrefab);
                 var refereePrefabB = refereePrefab;
                 var ballPrefab = CreateBallPrefab(mats["Bola"]);
 
@@ -521,6 +522,16 @@ namespace Craquez.EditorTools
         /// </summary>
         static float MeasureGroundSpeed(GameObject prefab, AnimationClip clip)
         {
+            return MeasureGroundSpeed(prefab, clip, Vector3.forward);
+        }
+
+        /// <summary>
+        /// Mede a velocidade no chão ao longo de uma direção local (frente, trás ou lado), usando o ponto de apoio real
+        /// de cada pé (calcanhar OU ponta, o que estiver mais baixo). Na corrida o calcanhar sai do chão logo após o contato,
+        /// então medir só o tornozelo subestimava muito a velocidade (ex.: Disparada 2,9 m/s) e os pés deslizavam.
+        /// </summary>
+        static float MeasureGroundSpeed(GameObject prefab, AnimationClip clip, Vector3 localMoveDir)
+        {
             if (prefab == null || clip == null || clip.length < 0.05f) return -1f;
             var go = (GameObject)UnityEngine.Object.Instantiate(prefab);
             try
@@ -528,12 +539,15 @@ namespace Craquez.EditorTools
                 go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var anim = go.GetComponentInChildren<Animator>();
                 if (anim == null || !anim.isHuman) return -1f;
-                var feet = new[] { anim.GetBoneTransform(HumanBodyBones.LeftFoot), anim.GetBoneTransform(HumanBodyBones.RightFoot) };
-                if (feet[0] == null || feet[1] == null) return -1f;
+                var bones = new[]
+                {
+                    anim.GetBoneTransform(HumanBodyBones.LeftFoot), anim.GetBoneTransform(HumanBodyBones.LeftToes),
+                    anim.GetBoneTransform(HumanBodyBones.RightFoot), anim.GetBoneTransform(HumanBodyBones.RightToes)
+                };
+                if (bones[0] == null || bones[2] == null) return -1f;
                 var graph = PlayableGraph.Create("calibrar");
-                const int N = 120;
-                var z = new float[2, N + 1];
-                var y = new float[2, N + 1];
+                const int N = 240;
+                var pos = new Vector3[4, N + 1];
                 try
                 {
                     graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -546,32 +560,115 @@ namespace Craquez.EditorTools
                     {
                         cp.SetTime(clip.length * k / N);
                         graph.Evaluate(0f);
-                        for (int f = 0; f < 2; f++)
+                        for (int b = 0; b < 4; b++)
                         {
-                            Vector3 p = go.transform.InverseTransformPoint(feet[f].position);
-                            z[f, k] = p.z; y[f, k] = p.y;
+                            Transform t = bones[b] != null ? bones[b] : bones[b & ~1];
+                            pos[b, k] = go.transform.InverseTransformPoint(t.position);
                         }
                     }
                 }
                 finally { graph.Destroy(); }
                 float dt = clip.length / N;
+                Vector3 dir = localMoveDir.normalized;
                 var v = new List<float>();
                 for (int f = 0; f < 2; f++)
                 {
+                    int heel = f * 2, toe = f * 2 + 1;
                     float minY = float.MaxValue;
-                    for (int k = 0; k <= N; k++) minY = Mathf.Min(minY, y[f, k]);
+                    for (int k = 0; k <= N; k++) minY = Mathf.Min(minY, Mathf.Min(pos[heel, k].y, pos[toe, k].y));
                     for (int k = 0; k < N; k++)
-                        if (y[f, k] < minY + 0.03f && y[f, k + 1] < minY + 0.03f)
+                    {
+                        int b = pos[toe, k].y < pos[heel, k].y ? toe : heel; // ponto de apoio
+                        if (pos[b, k].y < minY + 0.05f && pos[b, k + 1].y < minY + 0.05f)
                         {
-                            float s = (z[f, k] - z[f, k + 1]) / dt; // pé apoiado correndo para trás
-                            if (s > 0.05f) v.Add(s);
+                            float sp = -Vector3.Dot(pos[b, k + 1] - pos[b, k], dir) / dt; // apoio corre para trás
+                            if (sp > 0.05f) v.Add(sp);
                         }
+                    }
                 }
                 if (v.Count < 4) return -1f;
                 v.Sort();
-                return v[v.Count / 2];
+                return v[(v.Count * 3) / 5]; // levemente acima da mediana (descarta o fim do apoio, quando o pé desacelera)
             }
             finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        /// <summary>Faixa plausível (m/s) da passada de cada clipe de locomoção; protege contra medições erradas.</summary>
+        static Vector2 LocoRange(string clipName)
+        {
+            switch (clipName)
+            {
+                case "Andar": return new Vector2(1.1f, 1.9f);
+                case "Trote": return new Vector2(2.6f, 4.2f);
+                case "Correr": return new Vector2(4.4f, 6.8f);
+                case "Disparada": return new Vector2(6.4f, 9.5f);
+                case "GK_Andar": return new Vector2(1.0f, 1.9f);
+                case "GK_Correr": return new Vector2(3.0f, 6.5f);
+                case "GK_Recuar": return new Vector2(0.8f, 2.0f);
+                case "GK_DeslocarEsq":
+                case "GK_DeslocarDir": return new Vector2(0.9f, 2.6f);
+                default: return new Vector2(0f, 0f);
+            }
+        }
+
+        static float SaneSpeed(string clipName, float measured, float fallback)
+        {
+            Vector2 r = LocoRange(clipName);
+            if (r.y <= 0f) return measured > 0.2f ? measured : fallback;
+            if (measured <= 0.2f) return (r.x + r.y) * 0.5f;
+            return Mathf.Clamp(measured, r.x, r.y);
+        }
+
+        /// <summary>
+        /// Calibra o blend 2D do goleiro: cada clipe fica posicionado na velocidade real da própria passada
+        /// (frente, trás e lados) e o GoalkeeperAI recebe esses valores para acelerar a animação acima deles.
+        /// </summary>
+        static void CalibrateKeeperLocomotion(AnimatorController ac, GameObject prefab)
+        {
+            if (ac == null || prefab == null) return;
+            BlendTree bt = null;
+            foreach (var st in ac.layers[0].stateMachine.states)
+                if (st.state.name == "Locomocao") bt = st.state.motion as BlendTree;
+            if (bt == null) return;
+            var ch = bt.children;
+            var log = new System.Text.StringBuilder("[Craquez 3D] Locomoção Goleiro:");
+            float shuffle = float.MaxValue, walk = 1.4f, run = 3.8f, back = 1.5f;
+            for (int i = 0; i < ch.Length; i++)
+            {
+                var clip = ch[i].motion as AnimationClip;
+                if (clip == null) continue;
+                Vector2 p = ch[i].position;
+                if (p.sqrMagnitude < 1e-4f) continue; // pose parada
+                Vector3 dir = new Vector3(p.x, 0f, p.y).normalized;
+                string n = clip.name;
+                float measured = MeasureGroundSpeed(prefab, clip, dir);
+                float sp = SaneSpeed(n, measured, p.magnitude);
+                ch[i].position = new Vector2(dir.x, dir.z) * sp;
+                ch[i].timeScale = 1f;
+                if (Mathf.Abs(dir.x) > 0.7f) shuffle = Mathf.Min(shuffle, sp);
+                else if (dir.z < 0f) back = sp;
+                else if (n.Contains("Correr")) run = sp;
+                else walk = sp;
+                log.Append(" ").Append(n).Append(" medido ").Append(measured.ToString("0.00")).Append(" -> ").Append(sp.ToString("0.00"));
+            }
+            if (shuffle == float.MaxValue) shuffle = 1.45f;
+            bt.children = ch;
+            EditorUtility.SetDirty(bt);
+            EditorUtility.SetDirty(ac);
+            Debug.Log(log.ToString());
+
+            var gk = prefab.GetComponent<GoalkeeperAI>();
+            if (gk != null)
+            {
+                gk.locoShuffleSpeed = shuffle;
+                gk.locoWalkSpeed = walk;
+                gk.locoRunSpeed = run;
+                gk.locoBackSpeed = back;
+                // deslocamento lateral acima de ~1,7x a passada do clipe vira patinação: limita a velocidade lateral
+                gk.maxShuffleSpeed = Mathf.Clamp(shuffle * 1.7f, 2.8f, 4.5f);
+                EditorUtility.SetDirty(prefab);
+                PrefabUtility.SavePrefabAsset(prefab);
+            }
         }
 
         /// <summary>
@@ -594,6 +691,7 @@ namespace Craquez.EditorTools
                 var clip = ch[i].motion as AnimationClip;
                 float native = MeasureGroundSpeed(prefab, clip);
                 float old = ch[i].threshold;
+                if (clip != null && LocoRange(clip.name).y > 0f) native = SaneSpeed(clip.name, native, old);
                 if (native <= 0.2f) { native = old / Mathf.Max(0.1f, ch[i].timeScale); log.Append(" ").Append(clip != null ? clip.name : "?").Append("=sem medida"); }
                 // ritmo original do clipe; acelera só o necessário para ficar acima do anterior
                 float ts = Mathf.Max(1f, ch[i].timeScale);
