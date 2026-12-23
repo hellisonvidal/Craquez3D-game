@@ -28,8 +28,11 @@ namespace Craquez
         public float sprintSpeed = 9.0f;
         [Tooltip("Aceleração saindo do parado (m/s²); cai conforme o jogador se aproxima da velocidade máxima.")]
         public float acceleration = 13f;
-        [Tooltip("Velocidade (m/s) do clipe mais rápido da locomoção, medida no setup: acima dela a animação acelera.")]
-        public float locoTopSpeed = 10.2f;
+        [Tooltip("Velocidades (m/s) das passadas calibradas no setup (caminhada, corrida máxima, deslocamento lateral e recuo).")]
+        public float locoWalkSpeed = 1.7f;
+        public float locoTopSpeed = 7.7f;
+        public float locoSideSpeed = 2.2f;
+        public float locoBackSpeed = 2.0f;
         [Tooltip("Desaceleração/frenagem (m/s²): um atleta para de um sprint em ~1 s.")]
         public float deceleration = 15f;
         [Tooltip("Taxa de rotação em baixa velocidade (graus/s)")]
@@ -156,9 +159,11 @@ namespace Craquez
         Vector3 lastPosition;
 
         static readonly int SpeedHash = Animator.StringToHash("Speed");
+        static readonly int LateralHash = Animator.StringToHash("Lateral");
+        static readonly int ForwardHash = Animator.StringToHash("Forward");
         static readonly int DirectionHash = Animator.StringToHash("Direction");
         static readonly int AngleHash = Animator.StringToHash("Angle");
-        bool hasDirectionParam, hasAngleParam;
+        bool hasLateralParam, hasForwardParam, hasDirectionParam, hasAngleParam;
 
         void Awake()
         {
@@ -234,6 +239,8 @@ namespace Craquez
             if (anim == null || anim.runtimeAnimatorController == null) return;
             foreach (var p in anim.parameters)
             {
+                if (p.nameHash == LateralHash && p.type == AnimatorControllerParameterType.Float) hasLateralParam = true;
+                if (p.nameHash == ForwardHash && p.type == AnimatorControllerParameterType.Float) hasForwardParam = true;
                 if (p.nameHash == DirectionHash && p.type == AnimatorControllerParameterType.Float) hasDirectionParam = true;
                 if (p.nameHash == AngleHash && p.type == AnimatorControllerParameterType.Float) hasAngleParam = true;
             }
@@ -276,6 +283,8 @@ namespace Craquez
             if (anim != null)
             {
                 anim.SetFloat(SpeedHash, 0f);
+                if (hasLateralParam) anim.SetFloat(LateralHash, 0f);
+                if (hasForwardParam) anim.SetFloat(ForwardHash, 0f);
                 if (hasDirectionParam) anim.SetFloat(DirectionHash, 0f);
                 if (hasAngleParam) anim.SetFloat(AngleHash, 0f);
                 anim.Play("Locomocao", 0, 0f);
@@ -540,7 +549,10 @@ namespace Craquez
         {
             if (anim == null) return;
             float spd = velocity.magnitude;
-            LocomotionAnim.Drive(anim, SpeedHash, spd, transform.localScale.y, locoTopSpeed, dt, 0.06f);
+            if (hasLateralParam && hasForwardParam)
+                LocomotionAnim.Drive2D(anim, LateralHash, ForwardHash, SpeedHash, velocity, transform, locoWalkSpeed, locoTopSpeed, locoSideSpeed, locoBackSpeed, dt, 0.045f);
+            else
+                LocomotionAnim.Drive(anim, SpeedHash, spd, transform.localScale.y, locoTopSpeed, dt, 0.045f);
 
             Vector3 moveDir = spd > 0.1f ? velocity / spd : ( desiredFace.sqrMagnitude > 1e-4f ? desiredFace.normalized : transform.forward );
             float signedAngle = Vector3.SignedAngle(transform.forward, moveDir, Vector3.up);

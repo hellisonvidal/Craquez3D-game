@@ -84,7 +84,7 @@ namespace Craquez.EditorTools
                 Progress(interactive, "Calibrando a locomoção...", 0.7f);
                 CalibrateLocomotion(playerCtrl, playerPrefab);
                 CalibrateLocomotion(refCtrl, refereePrefab);
-                CalibrateKeeperLocomotion(keeperCtrl, keeperPrefab);
+                CalibrateLocomotion(keeperCtrl, keeperPrefab);
                 var refereePrefabB = refereePrefab;
                 var ballPrefab = CreateBallPrefab(mats["Bola"]);
 
@@ -467,13 +467,21 @@ namespace Craquez.EditorTools
 
         static AnimationClip Clip(string sub, string name)
         {
+            var c = TryClip(sub, name);
+            if (c != null) return c;
+            Debug.LogError("[Craquez 3D] Clipe não encontrado: " + Root + "/Animations/" + sub + "/" + name + ".fbx");
+            return null;
+        }
+
+        static AnimationClip TryClip(string sub, string name)
+        {
             string path = Root + "/Animations/" + sub + "/" + name + ".fbx";
+            if (!File.Exists(path)) return null;
             foreach (var o in AssetDatabase.LoadAllAssetRepresentationsAtPath(path))
             {
                 var c = o as AnimationClip;
                 if (c != null && !c.name.StartsWith("__preview__")) return c;
             }
-            Debug.LogError("[Craquez 3D] Clipe não encontrado: " + path);
             return null;
         }
 
@@ -593,88 +601,10 @@ namespace Craquez.EditorTools
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
 
-        /// <summary>Faixa plausível (m/s) da passada de cada clipe de locomoção; protege contra medições erradas.</summary>
-        static Vector2 LocoRange(string clipName)
-        {
-            switch (clipName)
-            {
-                case "Andar": return new Vector2(1.1f, 1.9f);
-                case "Trote": return new Vector2(2.6f, 4.2f);
-                case "Correr": return new Vector2(4.4f, 6.8f);
-                case "Disparada": return new Vector2(6.4f, 9.5f);
-                case "GK_Andar": return new Vector2(1.0f, 1.9f);
-                case "GK_Correr": return new Vector2(3.0f, 6.5f);
-                case "GK_Recuar": return new Vector2(0.8f, 2.0f);
-                case "GK_DeslocarEsq":
-                case "GK_DeslocarDir": return new Vector2(0.9f, 2.6f);
-                default: return new Vector2(0f, 0f);
-            }
-        }
-
-        static float SaneSpeed(string clipName, float measured, float fallback)
-        {
-            Vector2 r = LocoRange(clipName);
-            if (r.y <= 0f) return measured > 0.2f ? measured : fallback;
-            if (measured <= 0.2f) return (r.x + r.y) * 0.5f;
-            return Mathf.Clamp(measured, r.x, r.y);
-        }
-
         /// <summary>
-        /// Calibra o blend 2D do goleiro: cada clipe fica posicionado na velocidade real da própria passada
-        /// (frente, trás e lados) e o GoalkeeperAI recebe esses valores para acelerar a animação acima deles.
-        /// </summary>
-        static void CalibrateKeeperLocomotion(AnimatorController ac, GameObject prefab)
-        {
-            if (ac == null || prefab == null) return;
-            BlendTree bt = null;
-            foreach (var st in ac.layers[0].stateMachine.states)
-                if (st.state.name == "Locomocao") bt = st.state.motion as BlendTree;
-            if (bt == null) return;
-            var ch = bt.children;
-            var log = new System.Text.StringBuilder("[Craquez 3D] Locomoção Goleiro:");
-            float shuffle = float.MaxValue, walk = 1.4f, run = 3.8f, back = 1.5f;
-            for (int i = 0; i < ch.Length; i++)
-            {
-                var clip = ch[i].motion as AnimationClip;
-                if (clip == null) continue;
-                Vector2 p = ch[i].position;
-                if (p.sqrMagnitude < 1e-4f) continue; // pose parada
-                Vector3 dir = new Vector3(p.x, 0f, p.y).normalized;
-                string n = clip.name;
-                float measured = MeasureGroundSpeed(prefab, clip, dir);
-                float sp = SaneSpeed(n, measured, p.magnitude);
-                ch[i].position = new Vector2(dir.x, dir.z) * sp;
-                ch[i].timeScale = 1f;
-                if (Mathf.Abs(dir.x) > 0.7f) shuffle = Mathf.Min(shuffle, sp);
-                else if (dir.z < 0f) back = sp;
-                else if (n.Contains("Correr")) run = sp;
-                else walk = sp;
-                log.Append(" ").Append(n).Append(" medido ").Append(measured.ToString("0.00")).Append(" -> ").Append(sp.ToString("0.00"));
-            }
-            if (shuffle == float.MaxValue) shuffle = 1.45f;
-            bt.children = ch;
-            EditorUtility.SetDirty(bt);
-            EditorUtility.SetDirty(ac);
-            Debug.Log(log.ToString());
-
-            var gk = prefab.GetComponent<GoalkeeperAI>();
-            if (gk != null)
-            {
-                gk.locoShuffleSpeed = shuffle;
-                gk.locoWalkSpeed = walk;
-                gk.locoRunSpeed = run;
-                gk.locoBackSpeed = back;
-                // deslocamento lateral acima de ~1,7x a passada do clipe vira patinação: limita a velocidade lateral
-                gk.maxShuffleSpeed = Mathf.Clamp(shuffle * 1.7f, 2.8f, 4.5f);
-                EditorUtility.SetDirty(prefab);
-                PrefabUtility.SavePrefabAsset(prefab);
-            }
-        }
-
-        /// <summary>
-        /// Recalibra o blend 1D "Locomocao": cada clipe passa a valer na velocidade da própria passada
-        /// (ajustando o ritmo quando é preciso separar dois clipes parecidos) e o jogador recebe a
-        /// velocidade do último clipe para acelerar a animação acima dela.
+        /// Calibra o BlendTree 2D "Locomocao" (Jogador, Arbitro e Goleiro): mede a velocidade real da passada
+        /// no chão (native) de cada clipe na sua própria direção (frente, trás ou lados) e ajusta timeScale
+        /// de modo que a posição no blend seja SEMPRE igual a native * timeScale (sem deslizar os pés).
         /// </summary>
         static void CalibrateLocomotion(AnimatorController ac, GameObject prefab)
         {
@@ -682,44 +612,94 @@ namespace Craquez.EditorTools
             BlendTree bt = null;
             foreach (var st in ac.layers[0].stateMachine.states)
                 if (st.state.name == "Locomocao") bt = st.state.motion as BlendTree;
-            if (bt == null || bt.blendType != BlendTreeType.Simple1D) return;
+            if (bt == null) return;
+
             var ch = bt.children;
-            float prev = 0f;
             var log = new System.Text.StringBuilder("[Craquez 3D] Locomoção " + ac.name + ":");
-            for (int i = 1; i < ch.Length; i++)
+            float walkFwd = float.MaxValue, topFwd = 0f, prevFwd = 0f, sideSum = 0f, back = 0f;
+            int sideCount = 0;
+
+            for (int i = 0; i < ch.Length; i++)
             {
                 var clip = ch[i].motion as AnimationClip;
-                float native = MeasureGroundSpeed(prefab, clip);
-                float old = ch[i].threshold;
-                if (clip != null && LocoRange(clip.name).y > 0f) native = SaneSpeed(clip.name, native, old);
-                if (native <= 0.2f) { native = old / Mathf.Max(0.1f, ch[i].timeScale); log.Append(" ").Append(clip != null ? clip.name : "?").Append("=sem medida"); }
-                // ritmo original do clipe; acelera só o necessário para ficar acima do anterior
-                float ts = Mathf.Max(1f, ch[i].timeScale);
+                Vector2 p = ch[i].position;
+                if (clip == null || p.sqrMagnitude < 1e-4f)
+                {
+                    ch[i].timeScale = 1f;
+                    continue;
+                }
+                Vector3 dir = new Vector3(p.x, 0f, p.y).normalized;
+                float target = p.magnitude;
+                float measured = MeasureGroundSpeed(prefab, clip, dir);
+                float native = (measured > 0.25f && measured < 14f) ? measured : target;
+                float ts = Mathf.Clamp(target / native, 0.72f, 2.35f);
                 float thr = native * ts;
-                float minThr = prev + (i == 1 ? 0.6f : 0.8f);
-                if (thr < minThr) { ts = Mathf.Clamp(minThr / native, 0.7f, 1.5f); thr = native * ts; }
-                thr = Mathf.Max(thr, minThr); // limiares sempre crescentes (o blend 1D exige)
+
+                if (Mathf.Abs(dir.x) < 0.2f && dir.z > 0.7f)
+                {
+                    if (prevFwd > 0f && thr < prevFwd + 0.5f)
+                    {
+                        ts = Mathf.Clamp((prevFwd + 0.5f) / native, 0.72f, 2.60f);
+                        thr = native * ts;
+                    }
+                    prevFwd = thr;
+                    walkFwd = Mathf.Min(walkFwd, thr);
+                    topFwd = Mathf.Max(topFwd, thr);
+                }
+                else if (Mathf.Abs(dir.x) > 0.7f)
+                {
+                    sideSum += thr;
+                    sideCount++;
+                }
+                else if (dir.z < -0.7f)
+                {
+                    back = thr;
+                }
+
                 ch[i].timeScale = ts;
-                ch[i].threshold = thr;
-                prev = thr;
-                log.Append(" ").Append(clip != null ? clip.name : "?").Append(" passada ").Append(native.ToString("0.00")).Append(" m/s x").Append(ts.ToString("0.00")).Append(" -> ").Append(thr.ToString("0.00"));
+                ch[i].position = new Vector2(dir.x, dir.z) * thr;
+                log.Append(" ").Append(clip.name).Append(" passada ").Append(measured.ToString("0.00"))
+                   .Append(" m/s x").Append(ts.ToString("0.00")).Append(" -> ").Append(thr.ToString("0.00"));
             }
+
             bt.children = ch;
             EditorUtility.SetDirty(bt);
             EditorUtility.SetDirty(ac);
             Debug.Log(log.ToString());
 
+            float walkSpd = walkFwd < float.MaxValue ? walkFwd : 1.55f;
+            float topSpd = topFwd > 0f ? topFwd : 5.5f;
+            float sideSpd = sideCount > 0 ? sideSum / sideCount : 2.2f;
+            float backSpd = back > 0f ? back : 2.0f;
+
             var pc = prefab.GetComponent<PlayerController>();
             if (pc != null)
             {
-                pc.locoTopSpeed = prev;
+                pc.locoWalkSpeed = walkSpd;
+                pc.locoTopSpeed = topSpd;
+                pc.locoSideSpeed = sideSpd;
+                pc.locoBackSpeed = backSpd;
                 EditorUtility.SetDirty(prefab);
                 PrefabUtility.SavePrefabAsset(prefab);
             }
             var ra = prefab.GetComponent<RefereeAgent>();
             if (ra != null)
             {
-                ra.locoTopSpeed = prev;
+                ra.locoWalkSpeed = walkSpd;
+                ra.locoTopSpeed = topSpd;
+                ra.locoSideSpeed = sideSpd;
+                ra.locoBackSpeed = backSpd;
+                EditorUtility.SetDirty(prefab);
+                PrefabUtility.SavePrefabAsset(prefab);
+            }
+            var gk = prefab.GetComponent<GoalkeeperAI>();
+            if (gk != null)
+            {
+                gk.locoWalkSpeed = walkSpd;
+                gk.locoRunSpeed = topSpd;
+                gk.locoShuffleSpeed = sideSpd;
+                gk.locoBackSpeed = backSpd;
+                gk.maxShuffleSpeed = Mathf.Clamp(sideSpd * 1.65f, 2.8f, 4.2f);
                 EditorUtility.SetDirty(prefab);
                 PrefabUtility.SavePrefabAsset(prefab);
             }
@@ -743,38 +723,36 @@ namespace Craquez.EditorTools
         {
             var ac = NewController("Jogador");
             ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Lateral", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Forward", AnimatorControllerParameterType.Float);
             ac.AddParameter("Direction", AnimatorControllerParameterType.Float);
             ac.AddParameter("Angle", AnimatorControllerParameterType.Float);
             var sm = ac.layers[0].stateMachine;
 
-            // Locomoção 100% Mixamo (Animations/Jogador/*.fbx) sem sobrescritas sintéticas
+            // Locomoção 2D 100% Mixamo: frente (Andar/Trote/Correr/Disparada), lados (DeslocarEsq/Dir) e costas (Recuar)
             var idle = Clip("Jogador", "Idle") ?? Clip("Jogador/Jogadas", "Parado");
             var walk = Clip("Jogador", "Andar");
             var jog = Clip("Jogador", "Trote");
             var run = Clip("Jogador", "Correr");
             var sprint = Clip("Jogador", "Disparada");
-            float sWalk = NativeSpeed(walk, 1.4f), sJog = Mathf.Max(sWalk + 0.5f, NativeSpeed(jog, 3.2f)), sRun = Mathf.Max(sJog + 0.8f, NativeSpeed(run, 5.6f));
+            var left = TryClip("Jogador", "DeslocarEsq") ?? Clip("Goleiro", "GK_DeslocarEsq");
+            var right = TryClip("Jogador", "DeslocarDir") ?? Clip("Goleiro", "GK_DeslocarDir");
+            var back = TryClip("Jogador", "Recuar") ?? Clip("Goleiro", "GK_Recuar");
 
             BlendTree bt;
             var loco = ac.CreateBlendTreeInController("Locomocao", out bt, 0);
-            bt.blendType = BlendTreeType.Simple1D;
-            bt.blendParameter = "Speed";
+            bt.blendType = BlendTreeType.FreeformDirectional2D;
+            bt.blendParameter = "Lateral";
+            bt.blendParameterY = "Forward";
             bt.useAutomaticThresholds = false;
-            bt.AddChild(idle, 0f);
-            bt.AddChild(walk, sWalk);
-            bt.AddChild(jog, sJog);
-            bt.AddChild(run, sRun);
-            bt.AddChild(sprint != null ? sprint : run, 9.2f);
-            if (sprint != null) bt.AddChild(sprint, 11.5f);
-            var ch = bt.children;
-            if (ch.Length >= 5)
-            {
-                ch[3].timeScale = 1.12f;
-                ch[4].timeScale = sprint != null ? 1.15f : 9.2f / sRun;
-            }
-            if (ch.Length >= 6)
-                ch[5].timeScale = 1.32f;
-            bt.children = ch;
+            bt.AddChild(idle, new Vector2(0f, 0f));
+            if (walk != null) bt.AddChild(walk, new Vector2(0f, 1.70f));
+            if (jog != null) bt.AddChild(jog, new Vector2(0f, 3.10f));
+            if (run != null) bt.AddChild(run, new Vector2(0f, 5.80f));
+            if (sprint != null) bt.AddChild(sprint, new Vector2(0f, 7.60f));
+            if (left != null) bt.AddChild(left, new Vector2(-2.20f, 0f));
+            if (right != null) bt.AddChild(right, new Vector2(2.20f, 0f));
+            if (back != null) bt.AddChild(back, new Vector2(0f, -2.00f));
             sm.defaultState = loco;
 
             // Chutes, dribles, domínio, cabeceio e voleio — 100% Mixamo (Animations/Jogador/*.fbx)
@@ -834,25 +812,34 @@ namespace Craquez.EditorTools
             return ac;
         }
 
-        /// <summary>Árbitro e assistentes: locomoção completa Mixamo e gestos (apito, cartão, bandeira).</summary>
+        /// <summary>Árbitro e assistentes: locomoção 2D completa Mixamo (frente, lados e costas) e gestos.</summary>
         static AnimatorController CreateRefereeController()
         {
             var ac = NewController("Arbitro");
             ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Lateral", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Forward", AnimatorControllerParameterType.Float);
             var sm = ac.layers[0].stateMachine;
             BlendTree bt;
             var loco = ac.CreateBlendTreeInController("Locomocao", out bt, 0);
-            bt.blendType = BlendTreeType.Simple1D;
-            bt.blendParameter = "Speed";
+            bt.blendType = BlendTreeType.FreeformDirectional2D;
+            bt.blendParameter = "Lateral";
+            bt.blendParameterY = "Forward";
             bt.useAutomaticThresholds = false;
             var idle = Clip("Jogador", "Idle") ?? Clip("Jogador/Jogadas", "Parado");
             var walk = Clip("Jogador", "Andar");
             var jog = Clip("Jogador", "Trote");
             var sprint = Clip("Jogador", "Correr");
-            bt.AddChild(idle, 0f);
-            bt.AddChild(walk, 1.4f);
-            bt.AddChild(jog, 3.6f);
-            bt.AddChild(sprint, 6.8f);
+            var left = TryClip("Jogador", "DeslocarEsq") ?? Clip("Goleiro", "GK_DeslocarEsq");
+            var right = TryClip("Jogador", "DeslocarDir") ?? Clip("Goleiro", "GK_DeslocarDir");
+            var back = TryClip("Jogador", "Recuar") ?? Clip("Goleiro", "GK_Recuar");
+            bt.AddChild(idle, new Vector2(0f, 0f));
+            if (walk != null) bt.AddChild(walk, new Vector2(0f, 1.70f));
+            if (jog != null) bt.AddChild(jog, new Vector2(0f, 3.10f));
+            if (sprint != null) bt.AddChild(sprint, new Vector2(0f, 5.80f));
+            if (left != null) bt.AddChild(left, new Vector2(-2.20f, 0f));
+            if (right != null) bt.AddChild(right, new Vector2(2.20f, 0f));
+            if (back != null) bt.AddChild(back, new Vector2(0f, -2.00f));
             sm.defaultState = loco;
             // Gestos do árbitro: usar animações nativas se existirem
             var apitarClip = JClip("Interact");
@@ -891,7 +878,6 @@ namespace Craquez.EditorTools
             var walkFwd = GkClip("GK_Andar");
             var runFwd = GkClip("GK_Correr");
             var walkBack = GkClip("GK_Recuar");
-            float sl = NativeSpeed(left, 1.45f), sr = NativeSpeed(right, 1.45f);
 
             BlendTree bt;
             var loco = ac.CreateBlendTreeInController("Locomocao", out bt, 0);
@@ -900,19 +886,11 @@ namespace Craquez.EditorTools
             bt.blendParameterY = "Forward";
             bt.useAutomaticThresholds = false;
             bt.AddChild(idle, new Vector2(0f, 0f));
-            bt.AddChild(left, new Vector2(-sl, 0f));
-            bt.AddChild(right, new Vector2(sr, 0f));
-            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.4f));
-            if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 3.8f));
-            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -1.5f));
-            var gkCh = bt.children;
-            if (gkCh.Length >= 3)
-            {
-                gkCh[0].timeScale = 1.0f;
-                gkCh[1].timeScale = 1.15f;
-                gkCh[2].timeScale = 1.15f;
-            }
-            bt.children = gkCh;
+            if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.55f));
+            if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 5.10f));
+            if (left != null) bt.AddChild(left, new Vector2(-2.20f, 0f));
+            if (right != null) bt.AddChild(right, new Vector2(2.20f, 0f));
+            if (walkBack != null) bt.AddChild(walkBack, new Vector2(0f, -2.00f));
             sm.defaultState = loco;
 
             // mergulho: a animação base vai para a DIREITA do goleiro; o parâmetro Mirror leva para a esquerda

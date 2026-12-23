@@ -17,7 +17,7 @@ namespace Craquez.EditorTools
 
         static readonly string[] LoopClips =
         {
-            "Idle", "Parado", "Andar", "Trote", "Correr", "Disparada", "CaidoDor",
+            "Idle", "Parado", "Andar", "Trote", "Correr", "Disparada", "DeslocarEsq", "DeslocarDir", "Recuar", "CaidoDor",
             "GK_Pronto", "GK_Parado", "GK_DeslocarEsq", "GK_DeslocarDir", "GK_Andar", "GK_Correr", "GK_Recuar", "GK_Espera", "GK_Caido"
         };
 

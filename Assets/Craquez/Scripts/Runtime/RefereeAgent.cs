@@ -28,8 +28,14 @@ namespace Craquez
         Material yellowMat, redMat;
         float diagonalSide = 1f;
         static readonly int SpeedHash = Animator.StringToHash("Speed");
-        [Tooltip("Velocidade (m/s) do clipe mais rápido da locomoção (calibrada no setup).")]
-        public float locoTopSpeed = 6.8f;
+        static readonly int LateralHash = Animator.StringToHash("Lateral");
+        static readonly int ForwardHash = Animator.StringToHash("Forward");
+        bool has2DLoco;
+        [Tooltip("Velocidades (m/s) calibradas no setup (caminhada, corrida, lateral e recuo).")]
+        public float locoWalkSpeed = 1.7f;
+        public float locoTopSpeed = 5.8f;
+        public float locoSideSpeed = 2.2f;
+        public float locoBackSpeed = 2.0f;
 
         public void Setup(MatchSession m, Papel p, float halfSide, Material propMaterial)
         {
@@ -39,7 +45,21 @@ namespace Craquez
             // árbitros não trombam com os jogadores (a bola ainda pode bater neles, como no jogo de verdade)
             gameObject.layer = 0;
             anim = GetComponentInChildren<Animator>();
-            if (anim != null) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+            if (anim != null)
+            {
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                if (anim.runtimeAnimatorController != null)
+                {
+                    bool hasLat = false, hasFwd = false;
+                    foreach (var par in anim.parameters)
+                    {
+                        if (par.nameHash == LateralHash && par.type == AnimatorControllerParameterType.Float) hasLat = true;
+                        if (par.nameHash == ForwardHash && par.type == AnimatorControllerParameterType.Float) hasFwd = true;
+                    }
+                    has2DLoco = hasLat && hasFwd;
+                }
+            }
             var pc = GetComponent<PlayerController>();
             if (pc != null) Destroy(pc);
             Transform hand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
@@ -141,13 +161,18 @@ namespace Craquez
             p.y = 0f;
             transform.position = p;
 
-            // corre de frente quando se desloca (só há clipes de corrida para a frente: de lado os pés deslizariam);
-            // parado ou devagar, vira para o lance
-            Vector3 face = velocity.magnitude > 2.2f ? velocity : look - transform.position;
+            // em velocidade baixa/moderada acompanha o lance de frente usando deslocamento lateral e recuo; em sprint vira no sentido da corrida
+            Vector3 face = velocity.magnitude > 3.0f ? velocity : look - transform.position;
             face.y = 0f;
             if (face.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face), 360f * dt);
-            if (anim != null) LocomotionAnim.Drive(anim, SpeedHash, velocity.magnitude, transform.localScale.y, locoTopSpeed, dt, 0.1f);
+            if (anim != null)
+            {
+                if (has2DLoco)
+                    LocomotionAnim.Drive2D(anim, LateralHash, ForwardHash, SpeedHash, velocity, transform, locoWalkSpeed, locoTopSpeed, locoSideSpeed, locoBackSpeed, dt, 0.05f);
+                else
+                    LocomotionAnim.Drive(anim, SpeedHash, velocity.magnitude, transform.localScale.y, locoTopSpeed, dt, 0.05f);
+            }
 
             if (flag != null) flag.gameObject.SetActive(true);
             if (flagUntil > 0f && Time.time >= flagUntil)
