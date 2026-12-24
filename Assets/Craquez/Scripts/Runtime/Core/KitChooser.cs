@@ -8,6 +8,7 @@ namespace Craquez
         public KitDesign casa, visitante;
         public Rgb goleiroCasa, goleiroVisitante;
         public bool visitanteUsaReserva;
+        public int indiceCasa, indiceVisitante;
     }
 
     /// <summary>Escolhe uniformes sem confusão de cores entre os dois times (e entre goleiros e árbitro preto).</summary>
@@ -43,16 +44,71 @@ namespace Craquez
             t.goleiroFora = EscolherGoleiro(t.fora.principal, t.fora.calcao, t.goleiroCasa);
         }
 
-        /// <summary>O mandante veste o uniforme da casa; o visitante usa o reserva só quando as cores se confundem.</summary>
+        /// <summary>Sugere o melhor índice de uniforme (0..2) de <paramref name="clube"/> que não confunda com <paramref name="contra"/>.</summary>
+        public static int MelhorIndiceSemConflito(TeamData clube, KitDesign contra, int preferido = 0)
+        {
+            int pref = preferido < 0 ? 0 : (preferido >= TeamData.TotalUniformes ? 0 : preferido);
+            if (!Confunde(contra.principal, clube.Uniforme(pref).principal)) return pref;
+            for (int i = 0; i < TeamData.TotalUniformes; i++)
+                if (!Confunde(contra.principal, clube.Uniforme(i).principal)) return i;
+            int melhor = pref;
+            float maiorDist = -1f;
+            for (int i = 0; i < TeamData.TotalUniformes; i++)
+            {
+                float d = Rgb.Distancia(contra.principal, clube.Uniforme(i).principal);
+                if (d > maiorDist) { maiorDist = d; melhor = i; }
+            }
+            return melhor;
+        }
+
+        /// <summary>O mandante veste o uniforme da casa; o visitante usa reserva ou alternativo só quando as cores se confundem.</summary>
         public static ConfrontoKits Escolher(TeamData mandante, TeamData visitante)
         {
-            var r = new ConfrontoKits { casa = mandante.casa };
-            bool confunde = Confunde(mandante.casa.principal, visitante.casa.principal);
-            r.visitante = confunde ? visitante.fora : visitante.casa;
-            if (confunde && Confunde(mandante.casa.principal, visitante.fora.principal)) r.visitante = visitante.casa; // reserva também confunde
-            r.visitanteUsaReserva = confunde;
-            r.goleiroCasa = EscolherGoleiro(r.casa.principal, r.visitante.principal);
-            r.goleiroVisitante = EscolherGoleiro(r.visitante.principal, r.casa.principal, r.goleiroCasa);
+            return Escolher(mandante, visitante, 0, -1);
+        }
+
+        /// <summary>
+        /// Monta o confronto com índices de uniforme explícitos (0..2) para mandante e visitante.
+        /// Índice negativo (-1) escolhe automaticamente um uniforme sem conflito de cores.
+        /// </summary>
+        public static ConfrontoKits Escolher(TeamData mandante, TeamData visitante, int indiceMandante, int indiceVisitante)
+        {
+            int ic = (indiceMandante >= 0 && indiceMandante < TeamData.TotalUniformes) ? indiceMandante : 0;
+            KitDesign kCasa = mandante.Uniforme(ic);
+
+            int iv;
+            if (indiceVisitante >= 0 && indiceVisitante < TeamData.TotalUniformes)
+            {
+                iv = indiceVisitante;
+            }
+            else if (indiceMandante < 0)
+            {
+                // ambos automáticos: mandante titular, visitante titular/reserva/alternativo sem conflito
+                iv = MelhorIndiceSemConflito(visitante, kCasa, 0);
+            }
+            else
+            {
+                iv = MelhorIndiceSemConflito(visitante, kCasa, 0);
+            }
+
+            // se mandante era automático (-1) e visitante foi fixado manualmente, ajusta mandante caso confunda
+            if (indiceMandante < 0 && indiceVisitante >= 0 && indiceVisitante < TeamData.TotalUniformes)
+            {
+                ic = MelhorIndiceSemConflito(mandante, visitante.Uniforme(iv), 0);
+                kCasa = mandante.Uniforme(ic);
+            }
+
+            KitDesign kVis = visitante.Uniforme(iv);
+            var r = new ConfrontoKits
+            {
+                casa = kCasa,
+                visitante = kVis,
+                indiceCasa = ic,
+                indiceVisitante = iv,
+                visitanteUsaReserva = iv != 0,
+                goleiroCasa = EscolherGoleiro(kCasa.principal, kVis.principal),
+            };
+            r.goleiroVisitante = EscolherGoleiro(kVis.principal, kCasa.principal, r.goleiroCasa);
             return r;
         }
     }

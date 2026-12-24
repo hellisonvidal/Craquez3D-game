@@ -2,6 +2,11 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.28.0] — 2026-12-24
+- **Três uniformes por equipe (32 clubes):** todos os 32 clubes agora contam com 3 uniformes distintos — **I • Titular**, **II • Reserva** e **III • Alternativo** (`TeamData.alternativo` e `TeamData.Uniforme(0..2)`), com cores contrastantes, padrões variados (`Liso`, `Listras`, `Aros`, `Metades`, `Faixa`, `Diagonal`, `Xadrez`), escudos aplicados na camisa e resolução automática das cores dos goleiros sem conflito com nenhum dos uniformes em campo.
+- **Tela de escolha das equipes dividida ao meio (Mandante | Visitante):** `Tela.Times` foi redesenhada em duas metades simétricas separadas ao centro pelo emblema `VS` — metade esquerda para o **Mandante (Casa)** e metade direita para o **Visitante (Fora)** — cada uma com vitrine do clube e escudo em alta definição, alternância de quem você controla (`Você` / `CPU`), seletor e cartões visuais clicáveis dos **3 uniformes** (ilustração completa de camisa, padrão, gola, mini escudo, calção e meiões) e grade própria dos 32 escudos para escolha rápida.
+- **Persistência e aplicação na partida:** `GameSettings.UniformeMandante` e `GameSettings.UniformeVisitante` salvam os uniformes escolhidos e `MatchSession.Begin` aplica exatamente os uniformes selecionados nas texturas dos atletas, no placar e no radar.
+
 ## [1.27.0] — 2026-12-24
 - **Alinhamento de chutes e fim de deslizamentos em ações:** o atleta agora gira rapidamente e planta o pé de apoio atrás da bola na direção exata do chute/passe antes do contato, retoma a corrida imediatamente após o follow-through sem arrastar a pose parada, não interrompe corridas rápidas com o clipe parado `Dominio` e mantém passada frontal completa nas curvas em velocidade.
 - **Goleiros 100% Mixamo e caminhar corrigido:** todas as 19 animações Mixamo dos goleiros estão ativas (removidos os clipes sintéticos rígidos de tiro de meta e pegar bola); postura base transita entre `GK_Espera` (ereto, braços naturais) e `GK_Pronto` (alerta), encadeamento `GK_Caido` → `GK_Levantar`, gestos `GK_Orientar` e `GK_Frustracao` sem deslizar, caminhada natural com a bola nas mãos até a entrada da área e passadas reais no tiro de meta.

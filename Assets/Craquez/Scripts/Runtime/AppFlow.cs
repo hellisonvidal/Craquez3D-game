@@ -172,7 +172,7 @@ namespace Craquez
             {
                 session.SetPaused(false);
                 match.modoCompeticao = false;
-                match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario);
+                match.Begin(c, GameSettings.TimeUsuario, GameSettings.DuracoesTempo[GameSettings.DuracaoTempo], GameSettings.Dificuldade, GameSettings.DificuldadeAjuste, GameSettings.ClubeUsuario, GameSettings.ClubeAdversario, GameSettings.UniformeMandante, GameSettings.UniformeVisitante);
                 match.modoCompeticao = false;
                 compJogando = false;
                 inMatch = true;
@@ -482,18 +482,40 @@ namespace Craquez
                 case Tela.Times:
                     items.Add(new Item
                     {
-                        section = "ESCOLHA DOS TIMES", label = "Seu clube", tipo = Tipo.Lista,
-                        value = () => TeamBridge.Resumo(TeamCatalog.Obter(GameSettings.ClubeUsuario)),
-                        change = d => GameSettings.ClubeUsuario = TeamCatalog.Ciclar(GameSettings.ClubeUsuario, d),
-                        desc = TeamBridge.Detalhe(TeamCatalog.Obter(GameSettings.ClubeUsuario))
+                        column = 0, label = "Clube", tipo = Tipo.Lista,
+                        value = () => ResumoClubeLado(0),
+                        change = d => CiclarClubeDoLado(0, d)
                     });
                     items.Add(new Item
                     {
-                        label = "Adversário", tipo = Tipo.Lista,
-                        value = () => GameSettings.ClubeAdversario == 0 ? "Sorteado" : TeamBridge.Resumo(TeamCatalog.Obter(GameSettings.ClubeAdversario)),
-                        change = d => GameSettings.ClubeAdversario = ((GameSettings.ClubeAdversario + d) % (TeamCatalog.Quantidade + 1) + TeamCatalog.Quantidade + 1) % (TeamCatalog.Quantidade + 1)
+                        column = 0, label = "Uniforme", tipo = Tipo.Lista,
+                        value = () => TeamData.NomeUniforme(GameSettings.UniformeMandante),
+                        change = d => DefinirUniformeDoLado(0, GameSettings.UniformeMandante + d)
                     });
-                    items.Add(new Item { label = "Mando de campo", tipo = Tipo.Lista, value = () => GameSettings.TimeUsuario == 0 ? "Em casa" : "Fora de casa", change = d => GameSettings.TimeUsuario = 1 - GameSettings.TimeUsuario });
+                    items.Add(new Item
+                    {
+                        column = 0, label = "Controle", tipo = Tipo.Lista,
+                        value = () => GameSettings.TimeUsuario == 0 ? "Você (Mandante)" : "CPU (IA)",
+                        change = d => DefinirControlador(1 - GameSettings.TimeUsuario)
+                    });
+                    items.Add(new Item
+                    {
+                        column = 1, label = "Clube", tipo = Tipo.Lista,
+                        value = () => ResumoClubeLado(1),
+                        change = d => CiclarClubeDoLado(1, d)
+                    });
+                    items.Add(new Item
+                    {
+                        column = 1, label = "Uniforme", tipo = Tipo.Lista,
+                        value = () => TeamData.NomeUniforme(GameSettings.UniformeVisitante),
+                        change = d => DefinirUniformeDoLado(1, GameSettings.UniformeVisitante + d)
+                    });
+                    items.Add(new Item
+                    {
+                        column = 1, label = "Controle", tipo = Tipo.Lista,
+                        value = () => GameSettings.TimeUsuario == 1 ? "Você (Visitante)" : "CPU (IA)",
+                        change = d => DefinirControlador(1 - GameSettings.TimeUsuario)
+                    });
                     items.Add(new Item { column = 0, label = "CONTINUAR", tipo = Tipo.Botao, activate = () => Go(Tela.Partida) });
                     items.Add(new Item { column = 1, label = "VOLTAR", tipo = Tipo.Botao, activate = () => Go(Tela.Principal) });
                     break;
@@ -696,7 +718,7 @@ namespace Craquez
                 case Tela.Principal: DrawPrincipal(W, H); break;
                 case Tela.Arena: DrawArena(W, H); break;
                 case Tela.Partida: DrawPartida(W, H); break;
-                case Tela.Times: DrawPartida(W, H); break;
+                case Tela.Times: DrawTimes(W, H); break;
                 case Tela.Competicao: DrawCompeticao(W, H); break;
                 case Tela.Config: DrawConfig(W, H); break;
                 case Tela.Pausa: DrawPausa(W, H); break;
@@ -1067,6 +1089,545 @@ namespace Craquez
             return Mathf.Clamp(best, minRowH, maxRowH);
         }
 
+        // ------------------------------------------------------------ helpers de mandante (0) e visitante (1)
+
+        static int ClubeDoLado(int lado)
+        {
+            return GameSettings.TimeUsuario == lado ? GameSettings.ClubeUsuario : GameSettings.ClubeAdversario;
+        }
+
+        static int UniformeDoLado(int lado)
+        {
+            return lado == 0 ? GameSettings.UniformeMandante : GameSettings.UniformeVisitante;
+        }
+
+        static void DefinirUniformeDoLado(int lado, int indice)
+        {
+            int u = ((indice % TeamData.TotalUniformes) + TeamData.TotalUniformes) % TeamData.TotalUniformes;
+            if (lado == 0) GameSettings.UniformeMandante = u;
+            else GameSettings.UniformeVisitante = u;
+        }
+
+        static string ResumoClubeLado(int lado)
+        {
+            int id = ClubeDoLado(lado);
+            if (id <= 0) return "Sorteado";
+            var t = TeamCatalog.Obter(id);
+            return t.nome + " (" + t.sigla + ")";
+        }
+
+        static void AjustarUniformeCpuSeConflitar(int ladoAlterado)
+        {
+            int homeId = ClubeDoLado(0), awayId = ClubeDoLado(1);
+            if (homeId <= 0 || awayId <= 0) return;
+            var home = TeamCatalog.Obter(homeId);
+            var away = TeamCatalog.Obter(awayId);
+            int uHome = GameSettings.UniformeMandante;
+            int uAway = GameSettings.UniformeVisitante;
+            if (!KitChooser.Confunde(home.Uniforme(uHome).principal, away.Uniforme(uAway).principal)) return;
+
+            int cpuSide = 1 - GameSettings.TimeUsuario;
+            if (cpuSide == 1)
+                GameSettings.UniformeVisitante = KitChooser.MelhorIndiceSemConflito(away, home.Uniforme(uHome), uAway);
+            else
+                GameSettings.UniformeMandante = KitChooser.MelhorIndiceSemConflito(home, away.Uniforme(uAway), uHome);
+        }
+
+        static void DefinirClubeDoLado(int lado, int clubId)
+        {
+            bool userHere = GameSettings.TimeUsuario == lado;
+            int outroClube = ClubeDoLado(1 - lado);
+            if (userHere)
+            {
+                if (clubId <= 0) return;
+                if (clubId == outroClube) GameSettings.ClubeAdversario = GameSettings.ClubeUsuario;
+                GameSettings.ClubeUsuario = clubId;
+            }
+            else
+            {
+                if (clubId > 0 && clubId == outroClube)
+                {
+                    int ant = GameSettings.ClubeAdversario;
+                    GameSettings.ClubeUsuario = ant > 0 ? ant : TeamCatalog.Ciclar(clubId, 1);
+                }
+                GameSettings.ClubeAdversario = Mathf.Clamp(clubId, 0, TeamCatalog.Quantidade);
+            }
+            AjustarUniformeCpuSeConflitar(lado);
+        }
+
+        static void CiclarClubeDoLado(int lado, int delta)
+        {
+            int passo = delta >= 0 ? 1 : -1;
+            bool userHere = GameSettings.TimeUsuario == lado;
+            int outroClube = ClubeDoLado(1 - lado);
+            if (userHere)
+            {
+                int next = TeamCatalog.Ciclar(GameSettings.ClubeUsuario, passo);
+                if (next == outroClube) next = TeamCatalog.Ciclar(next, passo);
+                GameSettings.ClubeUsuario = next;
+            }
+            else
+            {
+                int mod = TeamCatalog.Quantidade + 1;
+                int next = ((GameSettings.ClubeAdversario + passo) % mod + mod) % mod;
+                if (next > 0 && next == outroClube) next = ((next + passo) % mod + mod) % mod;
+                GameSettings.ClubeAdversario = next;
+            }
+            AjustarUniformeCpuSeConflitar(lado);
+        }
+
+        static void DefinirControlador(int ladoUsuario)
+        {
+            int alvo = Mathf.Clamp(ladoUsuario, 0, 1);
+            if (GameSettings.TimeUsuario == alvo) return;
+            int homeId = ClubeDoLado(0), awayId = ClubeDoLado(1);
+            int targetClub = alvo == 0 ? homeId : awayId;
+            int otherClub = alvo == 0 ? awayId : homeId;
+            GameSettings.TimeUsuario = alvo;
+            if (targetClub > 0)
+            {
+                GameSettings.ClubeUsuario = targetClub;
+                GameSettings.ClubeAdversario = otherClub;
+            }
+        }
+
+        static string NomePadraoKit(PadraoKit p)
+        {
+            switch (p)
+            {
+                case PadraoKit.ListrasVerticais: return "Listras";
+                case PadraoKit.ListrasHorizontais: return "Aros";
+                case PadraoKit.Metades: return "Metades";
+                case PadraoKit.Faixa: return "Faixa";
+                case PadraoKit.FaixaDiagonal: return "Diagonal";
+                case PadraoKit.Quadriculado: return "Xadrez";
+                default: return "Liso";
+            }
+        }
+
+        // --- escolha das equipes: tela dividida ao meio (Mandante à esquerda | Visitante à direita) + 3 uniformes por equipe
+        void DrawTimes(float W, float H)
+        {
+            BuildItems();
+            float intro = UiKit.EaseOut(telaTime / 0.35f);
+
+            // fundo simétrico com leve tingimento da cor do uniforme escolhido em cada metade da tela
+            UiKit.Fill(new Rect(0, 0, W, H), UiKit.A(UiKit.Navy, 0.76f));
+            int homeId = ClubeDoLado(0), awayId = ClubeDoLado(1);
+            Color tintHome = homeId > 0
+                ? TeamBridge.ToColor(TeamCatalog.Obter(homeId).Uniforme(GameSettings.UniformeMandante).principal)
+                : UiKit.Blue;
+            Color tintAway = awayId > 0
+                ? TeamBridge.ToColor(TeamCatalog.Obter(awayId).Uniforme(GameSettings.UniformeVisitante).principal)
+                : UiKit.Red;
+            UiKit.Fill(new Rect(0, 0, W * 0.5f, H), UiKit.A(tintHome, 0.13f));
+            UiKit.Fill(new Rect(W * 0.5f, 0, W * 0.5f, H), UiKit.A(tintAway, 0.13f));
+            UiKit.Gradient(new Rect(0, H * 0.62f, W, H * 0.38f), UiKit.A(UiKit.Navy, 0.90f), true);
+            UiKit.Fill(new Rect(0, 0, W, 6 * S), UiKit.A(UiKit.Blue, 0.9f));
+            UiKit.Fill(new Rect(0, 6 * S, W * 0.33f, 4 * S), UiKit.Yellow);
+            UiKit.Fill(new Rect(W * 0.33f, 6 * S, W * 0.2f, 4 * S), UiKit.Red);
+
+            float padX = 34 * S;
+            var titleMid = new GUIStyle(ui.Title) { alignment = TextAnchor.MiddleCenter, fontSize = ui.R(48) };
+            UiKit.Text(new Rect(padX, 14 * S, W - padX * 2f, 50 * S), "AMISTOSO  •  ESCOLHA DAS EQUIPES", titleMid, new Color(1f, 1f, 1f, intro), 3 * S);
+            UiKit.Text(new Rect(padX, 62 * S, W - padX * 2f, 26 * S), "Mandante à esquerda  •  Visitante à direita  •  3 uniformes disponíveis por equipe", ui.SmallCenter, UiKit.A(UiKit.TextDim, intro), 0f);
+
+            // barra fixa no rodapé
+            float bh = 72 * S;
+            float by = H - 64 * S - 8 * S - bh;
+            float panelY = 94 * S;
+            float panelH = Mathf.Max(260 * S, by - 12 * S - panelY);
+            float midX = W * 0.5f;
+            float centerGap = 34 * S;
+            float halfW = midX - padX - centerGap * 0.5f;
+
+            Rect leftPanel = new Rect(padX, panelY, halfW, panelH);
+            Rect rightPanel = new Rect(midX + centerGap * 0.5f, panelY, halfW, panelH);
+
+            DrawTeamHalf(leftPanel, 0, 0);
+            DrawTeamHalf(rightPanel, 1, 3);
+
+            // divisor central exato no meio da tela + emblema VS
+            UiKit.Fill(new Rect(midX - 1.5f * S, panelY + 8 * S, 3 * S, panelH - 16 * S), UiKit.A(Color.white, 0.22f));
+            Vector2 vsC = new Vector2(midX, panelY + panelH * 0.34f);
+            UiKit.Disc(vsC, 28 * S, UiKit.Navy);
+            UiKit.RingAt(vsC, 28 * S, UiKit.Yellow);
+            UiKit.Text(new Rect(vsC.x - 32 * S, vsC.y - 24 * S, 64 * S, 48 * S), "VS", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 2 * S);
+
+            // botões fixos (VOLTAR à esquerda, CONTINUAR à direita ou simétricos no centro/rodapé)
+            int startIdx = items.FindIndex(it => it.label == "CONTINUAR");
+            int backIdx = items.FindIndex(it => it.label == "VOLTAR");
+            float startW = Mathf.Min(500 * S, halfW * 0.78f);
+            float backW = Mathf.Min(290 * S, halfW * 0.52f);
+
+            if (startIdx >= 0)
+            {
+                bool focus = startIdx == sel && !usingPointer;
+                Rect bStart = new Rect(padX, by, startW, bh);
+                items[startIdx].rect = bStart;
+                UiKit.ShadowRect(bStart, 14 * S, 0.5f);
+                UiKit.RoundRect(bStart, UiKit.Red, bh * 0.5f);
+                UiKit.RoundBorder(bStart, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
+                UiKit.Text(bStart, "CONTINUAR  ›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
+                if (ui.Hit(bStart)) { sel = startIdx; Activate(items[startIdx]); }
+            }
+            if (backIdx >= 0)
+            {
+                bool focus = backIdx == sel && !usingPointer;
+                Rect bBack = new Rect(padX + startW + 20 * S, by, backW, bh);
+                items[backIdx].rect = bBack;
+                UiKit.ShadowRect(bBack, 12 * S, 0.45f);
+                UiKit.RoundRect(bBack, UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
+                UiKit.RoundBorder(bBack, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
+                UiKit.Text(bBack, "‹  VOLTAR", new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
+                if (ui.Hit(bBack)) { sel = backIdx; Activate(items[backIdx]); }
+            }
+
+            // aviso informativo discreto se ambos os clubes estiverem definidos com uniformes de cores muito próximas
+            if (homeId > 0 && awayId > 0)
+            {
+                var kH = TeamCatalog.Obter(homeId).Uniforme(GameSettings.UniformeMandante);
+                var kA = TeamCatalog.Obter(awayId).Uniforme(GameSettings.UniformeVisitante);
+                if (KitChooser.Confunde(kH.principal, kA.principal))
+                {
+                    float warnX = padX + startW + 20 * S + backW + 24 * S;
+                    float warnW = W - padX - warnX;
+                    if (warnW >= 240 * S)
+                    {
+                        Rect wr = new Rect(warnX, by + 10 * S, warnW, bh - 20 * S);
+                        UiKit.RoundRect(wr, UiKit.A(UiKit.NavyLight, 0.92f), wr.height * 0.5f);
+                        UiKit.RoundBorder(wr, UiKit.A(UiKit.Yellow, 0.75f), wr.height * 0.5f, 2 * S);
+                        UiKit.Text(wr, "Cores parecidas entre os uniformes escolhidos", ui.SmallCenter, UiKit.Yellow, 0f);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Desenha metade da tela (0 = Mandante, 1 = Visitante) com vitrine do clube, seletores, 3 uniformes e grade de escudos.</summary>
+        void DrawTeamHalf(Rect panel, int lado, int firstItemIdx)
+        {
+            bool isUser = GameSettings.TimeUsuario == lado;
+            bool halfFocused = !usingPointer && sel >= firstItemIdx && sel < firstItemIdx + 3;
+            int clubId = ClubeDoLado(lado);
+            int unifIdx = UniformeDoLado(lado);
+            Color accent = isUser ? UiKit.Cyan : UiKit.Yellow;
+
+            UiKit.ShadowRect(panel, 16 * S, 0.45f);
+            UiKit.RoundRect(panel, UiKit.A(UiKit.Navy, 0.86f), 20 * S);
+            UiKit.RoundBorder(panel, halfFocused ? UiKit.A(accent, 0.75f) : UiKit.A(Color.white, 0.18f), 20 * S, (halfFocused ? 3 : 2) * S);
+
+            float ix = panel.x + 18 * S;
+            float iw = panel.width - 36 * S;
+            float curY = panel.y + 12 * S;
+
+            // 1) Cabeçalho da metade: MANDANTE / VISITANTE + botão rápido de controle
+            float hdrH = Mathf.Clamp(panel.height * 0.048f, 30 * S, 40 * S);
+            UiKit.Fill(new Rect(ix, curY + 6 * S, 6 * S, hdrH - 12 * S), accent);
+            UiKit.Text(new Rect(ix + 16 * S, curY, iw * 0.55f, hdrH), lado == 0 ? "MANDANTE  (CASA)" : "VISITANTE  (FORA)", ui.H2, Color.white, 2 * S);
+
+            float pillW = Mathf.Min(230 * S, iw * 0.44f);
+            Rect ctlPill = new Rect(ix + iw - pillW, curY + 2 * S, pillW, hdrH - 4 * S);
+            UiKit.RoundRect(ctlPill, isUser ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.65f) : UiKit.A(UiKit.NavyLight, 0.9f), ctlPill.height * 0.5f);
+            UiKit.RoundBorder(ctlPill, isUser ? UiKit.Cyan : UiKit.A(Color.white, 0.3f), ctlPill.height * 0.5f, 2 * S);
+            UiKit.Text(ctlPill, isUser ? "★ VOCÊ CONTROLA" : "CPU  •  ASSUMIR", new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter }, isUser ? Color.white : UiKit.TextDim, 0f);
+            if (!isUser && ui.Hit(ctlPill)) DefinirControlador(lado);
+            curY += hdrH + 8 * S;
+
+            // 2) Vitrine do clube selecionado nesta metade (escudo HD grande + estrelas + cidade + perfil)
+            float showH = Mathf.Clamp(panel.height * 0.145f, 88 * S, 122 * S);
+            Rect showR = new Rect(ix, curY, iw, showH);
+            UiKit.RoundRect(showR, UiKit.A(UiKit.NavyLight, 0.62f), 14 * S);
+            float crestSz = Mathf.Clamp(showH - 16 * S, 68 * S, 106 * S);
+            Rect crestR = new Rect(showR.x + 14 * S, showR.center.y - crestSz * 0.5f, crestSz, crestSz);
+            float infoX = crestR.xMax + 16 * S;
+            float infoW = Mathf.Max(100 * S, showR.xMax - infoX - 12 * S);
+            if (clubId > 0)
+            {
+                var club = TeamCatalog.Obter(clubId);
+                GUI.DrawTexture(crestR, KitFactory.Escudo(clubId), ScaleMode.ScaleToFit, true);
+                UiKit.Text(new Rect(infoX, showR.y + 8 * S, infoW, 34 * S), club.nome + "  (" + club.sigla + ")", ui.H2, Color.white, 1.5f * S);
+                string stars = new string('★', club.estrelas) + new string('☆', 5 - club.estrelas);
+                UiKit.Text(new Rect(infoX, showR.y + 42 * S, infoW, 26 * S), stars + "   •   Formação " + club.formacao, ui.Small, UiKit.Yellow, 0f);
+                UiKit.Text(new Rect(infoX, showR.y + 68 * S, infoW, 24 * S), club.cidade + "  •  Perfil " + club.perfil + "  •  Força " + Mathf.RoundToInt(club.forca * 100f), ui.Tiny, UiKit.TextDim, 0f);
+            }
+            else
+            {
+                UiKit.RoundRect(crestR, UiKit.A(UiKit.Navy, 0.9f), crestSz * 0.24f);
+                UiKit.RoundBorder(crestR, UiKit.Yellow, crestSz * 0.24f, 2.5f * S);
+                UiKit.Text(crestR, "?", new GUIStyle(ui.Title) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                UiKit.Text(new Rect(infoX, showR.y + 14 * S, infoW, 34 * S), "CLUBE SORTEADO", ui.H2, Color.white, 1.5f * S);
+                UiKit.Text(new Rect(infoX, showR.y + 48 * S, infoW, 26 * S), "Definido automaticamente ao iniciar a partida", ui.Small, UiKit.TextDim, 0f);
+                UiKit.Text(new Rect(infoX, showR.y + 74 * S, infoW, 22 * S), "Escolha abaixo um clube fixo ou o uniforme preferido", ui.Tiny, UiKit.Cyan, 0f);
+            }
+            curY += showH + 8 * S;
+
+            // 3) Três linhas navegáveis da metade: Clube, Uniforme e Controle
+            float rowH = Mathf.Clamp(panel.height * 0.055f, 36 * S, 46 * S);
+            float rowGap = 5 * S;
+            for (int k = 0; k < 3; k++)
+            {
+                int idx = firstItemIdx + k;
+                if (idx >= items.Count) break;
+                var it = items[idx];
+                Rect rr = new Rect(ix, curY, iw, rowH);
+                it.rect = rr;
+                DrawSettingRow(rr, it, idx == sel && !usingPointer);
+                if (ui.Hit(rr)) { sel = idx; Activate(it); }
+                curY += rowH + rowGap;
+            }
+            curY += 4 * S;
+
+            // 4) Seleção visual dos 3 uniformes da equipe (I Titular, II Reserva, III Alternativo)
+            float secH = 20 * S;
+            UiKit.Text(new Rect(ix + 2 * S, curY, iw, secH), "UNIFORMES DA EQUIPE  (3 OPÇÕES)", ui.Tiny, UiKit.Cyan, 0f);
+            curY += secH + 4 * S;
+
+            float kitCardH = Mathf.Clamp(panel.height * 0.225f, 134 * S, 190 * S);
+            float kitGap = 10 * S;
+            float kitCardW = (iw - kitGap * 2f) / 3f;
+            TeamData clubRef = clubId > 0 ? TeamCatalog.Obter(clubId) : null;
+            for (int u = 0; u < TeamData.TotalUniformes; u++)
+            {
+                Rect kr = new Rect(ix + u * (kitCardW + kitGap), curY, kitCardW, kitCardH);
+                bool chosen = unifIdx == u;
+                bool focusKit = chosen && !usingPointer && sel == firstItemIdx + 1;
+                DrawUniformCard(kr, clubRef, clubId, u, chosen, focusKit);
+                if (ui.Hit(kr))
+                {
+                    sel = firstItemIdx + 1;
+                    DefinirUniformeDoLado(lado, u);
+                }
+            }
+            curY += kitCardH + 8 * S;
+
+            // 5) Grade compacta dos 32 clubes dentro da própria metade para escolha direta por clique/toque
+            float remH = panel.yMax - 12 * S - curY;
+            if (remH >= 96 * S)
+            {
+                UiKit.Text(new Rect(ix + 2 * S, curY, iw * 0.65f, secH), "ESCOLHA RÁPIDA DO CLUBE", ui.Tiny, UiKit.Cyan, 0f);
+                if (!isUser)
+                {
+                    float rndW = 148 * S;
+                    Rect rndBtn = new Rect(ix + iw - rndW, curY - 2 * S, rndW, secH + 4 * S);
+                    bool rndActive = clubId == 0;
+                    UiKit.RoundRect(rndBtn, rndActive ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.55f) : UiKit.A(UiKit.NavyLight, 0.9f), rndBtn.height * 0.5f);
+                    UiKit.RoundBorder(rndBtn, rndActive ? UiKit.Yellow : UiKit.A(Color.white, 0.28f), rndBtn.height * 0.5f, 1.5f * S);
+                    UiKit.Text(rndBtn, "? SORTEADO", new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter }, rndActive ? UiKit.Yellow : UiKit.TextDim, 0f);
+                    if (ui.Hit(rndBtn)) { sel = firstItemIdx; DefinirClubeDoLado(lado, 0); }
+                }
+                curY += secH + 5 * S;
+                DrawHalfClubGrid(new Rect(ix, curY, iw, Mathf.Max(70 * S, panel.yMax - 10 * S - curY)), lado, firstItemIdx);
+            }
+        }
+
+        /// <summary>Cartão visual de um uniforme (camisa com padrão, gola, mangas, escudo no peito, calção e meiões).</summary>
+        void DrawUniformCard(Rect r, TeamData club, int clubId, int unifIdx, bool chosen, bool focus)
+        {
+            Color bg = chosen ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.34f) : UiKit.A(UiKit.NavyLight, 0.72f);
+            UiKit.ShadowRect(r, 8 * S, chosen ? 0.45f : 0.25f);
+            UiKit.RoundRect(r, bg, 14 * S);
+            if (chosen)
+                UiKit.RoundBorder(r, focus ? UiKit.Yellow : UiKit.Cyan, 14 * S, (focus ? 3.5f : 2.5f) * S);
+            else
+                UiKit.RoundBorder(r, UiKit.A(Color.white, 0.14f), 14 * S, 1.5f * S);
+
+            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter };
+            string titulo = TeamData.NomeUniforme(unifIdx).ToUpper();
+            UiKit.Text(new Rect(r.x + 4 * S, r.y + 4 * S, r.width - 8 * S, 20 * S), titulo, midTiny, chosen ? UiKit.Yellow : Color.white, 0f);
+
+            Rect art = new Rect(r.x + 8 * S, r.y + 26 * S, r.width - 16 * S, Mathf.Max(60 * S, r.height - 48 * S));
+            if (club != null)
+            {
+                KitDesign kit = club.Uniforme(unifIdx);
+                DrawKitSilhouette(art, kit, clubId);
+                UiKit.Text(new Rect(r.x + 4 * S, r.yMax - 22 * S, r.width - 8 * S, 18 * S), NomePadraoKit(kit.padrao), midTiny, chosen ? UiKit.Cyan : UiKit.TextDim, 0f);
+            }
+            else
+            {
+                KitDesign neutro = new KitDesign
+                {
+                    principal = new Rgb(0.18f + unifIdx * 0.12f, 0.24f + unifIdx * 0.08f, 0.36f + unifIdx * 0.10f),
+                    secundaria = new Rgb(0.85f, 0.88f, 0.94f),
+                    detalhe = new Rgb(0.95f, 0.80f, 0.18f),
+                    calcao = new Rgb(0.12f, 0.16f, 0.26f),
+                    meiao = new Rgb(0.22f, 0.28f, 0.42f),
+                    padrao = unifIdx == 1 ? PadraoKit.Faixa : (unifIdx == 2 ? PadraoKit.FaixaDiagonal : PadraoKit.Liso)
+                };
+                DrawKitSilhouette(art, neutro, 0);
+                UiKit.Text(new Rect(r.x + 4 * S, r.yMax - 22 * S, r.width - 8 * S, 18 * S), "Automático", midTiny, UiKit.TextDim, 0f);
+            }
+        }
+
+        /// <summary>Ilustração 2D procedural do conjunto completo (camisa + padrão + gola + escudo + calção + meiões).</summary>
+        void DrawKitSilhouette(Rect area, KitDesign kit, int clubId)
+        {
+            Color cPrin = TeamBridge.ToColor(kit.principal);
+            Color cSec = TeamBridge.ToColor(kit.secundaria);
+            Color cDet = TeamBridge.ToColor(kit.detalhe);
+            Color cCal = TeamBridge.ToColor(kit.calcao);
+            Color cMei = TeamBridge.ToColor(kit.meiao);
+            Color outline = new Color(1f, 1f, 1f, 0.26f);
+
+            float h = area.height;
+            float torsoH = h * 0.50f;
+            float torsoW = Mathf.Min(area.width * 0.44f, torsoH * 0.86f);
+            float sleeveW = torsoW * 0.30f;
+            float sleeveH = torsoH * 0.44f;
+            float cx = area.center.x;
+            float topY = area.y + h * 0.04f;
+
+            Rect torso = new Rect(cx - torsoW * 0.5f, topY, torsoW, torsoH);
+            Rect slL = new Rect(torso.x - sleeveW + 2 * S, topY + 2 * S, sleeveW, sleeveH);
+            Rect slR = new Rect(torso.xMax - 2 * S, topY + 2 * S, sleeveW, sleeveH);
+
+            // mangas + punhos
+            UiKit.RoundRect(slL, cPrin, 5 * S);
+            UiKit.RoundRect(slR, cPrin, 5 * S);
+            UiKit.Fill(new Rect(slL.x, slL.yMax - 4 * S, slL.width, 4 * S), cDet);
+            UiKit.Fill(new Rect(slR.x, slR.yMax - 4 * S, slR.width, 4 * S), cDet);
+
+            // corpo da camisa + padrão
+            UiKit.RoundRect(torso, cPrin, 5 * S);
+            switch (kit.padrao)
+            {
+                case PadraoKit.ListrasVerticais:
+                    {
+                        float sw = torso.width / 5f;
+                        UiKit.Fill(new Rect(torso.x + sw, torso.y + 2 * S, sw, torso.height - 4 * S), cSec);
+                        UiKit.Fill(new Rect(torso.x + sw * 3f, torso.y + 2 * S, sw, torso.height - 4 * S), cSec);
+                        break;
+                    }
+                case PadraoKit.ListrasHorizontais:
+                    {
+                        float sh = torso.height / 5f;
+                        UiKit.Fill(new Rect(torso.x + 2 * S, torso.y + sh, torso.width - 4 * S, sh), cSec);
+                        UiKit.Fill(new Rect(torso.x + 2 * S, torso.y + sh * 3f, torso.width - 4 * S, sh), cSec);
+                        break;
+                    }
+                case PadraoKit.Metades:
+                    UiKit.Fill(new Rect(torso.center.x, torso.y + 2 * S, torso.width * 0.5f - 2 * S, torso.height - 4 * S), cSec);
+                    break;
+                case PadraoKit.Faixa:
+                    UiKit.Fill(new Rect(torso.x + 2 * S, torso.y + torso.height * 0.34f, torso.width - 4 * S, torso.height * 0.24f), cSec);
+                    break;
+                case PadraoKit.FaixaDiagonal:
+                    {
+                        const int steps = 8;
+                        float segW = torso.width * 0.26f;
+                        float segH = (torso.height - 6 * S) / steps + 1.5f * S;
+                        for (int s = 0; s < steps; s++)
+                        {
+                            float t = s / (float)(steps - 1);
+                            float sx = Mathf.Lerp(torso.x + 3 * S, torso.xMax - segW - 3 * S, t);
+                            float sy = torso.y + 3 * S + s * ((torso.height - 6 * S) / steps);
+                            UiKit.Fill(new Rect(sx, sy, segW, segH), cSec);
+                        }
+                        break;
+                    }
+                case PadraoKit.Quadriculado:
+                    {
+                        float cw = (torso.width - 4 * S) / 4f;
+                        float ch = (torso.height - 4 * S) / 4f;
+                        for (int ry = 0; ry < 4; ry++)
+                            for (int rx = 0; rx < 4; rx++)
+                                if (((rx + ry) & 1) == 1)
+                                    UiKit.Fill(new Rect(torso.x + 2 * S + rx * cw, torso.y + 2 * S + ry * ch, cw, ch), cSec);
+                        break;
+                    }
+            }
+            UiKit.RoundBorder(torso, outline, 5 * S, 1.5f * S);
+
+            // gola
+            float colW = torsoW * 0.38f, colH = Mathf.Max(5 * S, torsoH * 0.12f);
+            UiKit.RoundRect(new Rect(cx - colW * 0.5f, topY - 1 * S, colW, colH), cDet, colH * 0.5f);
+            UiKit.RoundRect(new Rect(cx - colW * 0.30f, topY, colW * 0.60f, colH * 0.62f), UiKit.Navy, colH * 0.3f);
+
+            // mini escudo no lado esquerdo do peito (direita de quem vê)
+            float badgeSz = Mathf.Clamp(torsoW * 0.27f, 10 * S, 20 * S);
+            Rect br = new Rect(cx + torsoW * 0.08f, topY + torsoH * 0.18f, badgeSz, badgeSz);
+            if (clubId > 0)
+                GUI.DrawTexture(br, KitFactory.Escudo(clubId), ScaleMode.ScaleToFit, true);
+
+            // calção (duas pernas)
+            float shortsY = torso.yMax + 3 * S;
+            float shortsH = h * 0.22f;
+            float legW = torsoW * 0.44f;
+            Rect legL = new Rect(cx - legW - 1.5f * S, shortsY, legW, shortsH);
+            Rect legR = new Rect(cx + 1.5f * S, shortsY, legW, shortsH);
+            UiKit.RoundRect(legL, cCal, 3 * S);
+            UiKit.RoundRect(legR, cCal, 3 * S);
+            UiKit.Fill(new Rect(legL.x, shortsY, torsoW * 0.92f, shortsH * 0.42f), cCal);
+            if (Rgb.Distancia(kit.calcao, kit.secundaria) > 0.15f)
+            {
+                UiKit.Fill(new Rect(legL.x, legL.y + 2 * S, 2.5f * S, legL.height - 4 * S), cSec);
+                UiKit.Fill(new Rect(legR.xMax - 2.5f * S, legR.y + 2 * S, 2.5f * S, legR.height - 4 * S), cSec);
+            }
+            UiKit.RoundBorder(new Rect(legL.x, shortsY, legR.xMax - legL.x, shortsH), outline, 3 * S, 1.2f * S);
+
+            // meiões
+            float socksY = shortsY + shortsH + 3 * S;
+            float socksH = Mathf.Max(8 * S, area.yMax - socksY - 2 * S);
+            float sockW = legW * 0.56f;
+            Rect skL = new Rect(legL.center.x - sockW * 0.5f, socksY, sockW, socksH);
+            Rect skR = new Rect(legR.center.x - sockW * 0.5f, socksY, sockW, socksH);
+            UiKit.RoundRect(skL, cMei, 2.5f * S);
+            UiKit.RoundRect(skR, cMei, 2.5f * S);
+            if (Rgb.Distancia(kit.meiao, kit.secundaria) > 0.15f)
+            {
+                UiKit.Fill(new Rect(skL.x, skL.y + 2 * S, skL.width, 3 * S), cSec);
+                UiKit.Fill(new Rect(skR.x, skR.y + 2 * S, skR.width, 3 * S), cSec);
+            }
+            UiKit.RoundBorder(skL, outline, 2.5f * S, 1f * S);
+            UiKit.RoundBorder(skR, outline, 2.5f * S, 1f * S);
+        }
+
+        /// <summary>Grade 8x4 dos 32 clubes dentro de uma metade da tela para selecionar o clube daquele lado.</summary>
+        void DrawHalfClubGrid(Rect area, int lado, int clubItemIdx)
+        {
+            const int cols = 8, rows = 4;
+            float gap = 5 * S;
+            float cellW = (area.width - gap * (cols - 1)) / cols;
+            float cellH = (area.height - gap * (rows - 1)) / rows;
+            int myClub = ClubeDoLado(lado);
+            int otherClub = ClubeDoLado(1 - lado);
+            bool isUserSide = GameSettings.TimeUsuario == lado;
+            Color myAccent = isUserSide ? UiKit.Cyan : UiKit.Yellow;
+            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter, fontSize = ui.R(15) };
+
+            var clubs = TeamCatalog.Todos;
+            for (int i = 0; i < clubs.Count && i < cols * rows; i++)
+            {
+                var club = clubs[i];
+                int col = i % cols, row = i / cols;
+                Rect cell = new Rect(area.x + col * (cellW + gap), area.y + row * (cellH + gap), cellW, cellH);
+                bool selectedHere = myClub == club.id;
+                bool selectedOther = otherClub == club.id;
+
+                Color bg = selectedHere
+                    ? Color.Lerp(UiKit.NavyLight, isUserSide ? UiKit.Blue : UiKit.Red, 0.58f)
+                    : UiKit.A(UiKit.NavyLight, selectedOther ? 0.35f : 0.76f);
+                UiKit.RoundRect(cell, bg, 8 * S);
+                if (selectedHere)
+                    UiKit.RoundBorder(cell, myAccent, 8 * S, 2.5f * S);
+                else if (selectedOther)
+                    UiKit.RoundBorder(cell, UiKit.A(Color.white, 0.25f), 8 * S, 1.5f * S);
+
+                bool showSigla = cellH >= 42 * S;
+                float escSz = showSigla ? Mathf.Min(cellW - 8 * S, cellH - 18 * S) : Mathf.Min(cellW - 6 * S, cellH - 6 * S);
+                escSz = Mathf.Max(16 * S, escSz);
+                float ey = showSigla ? cell.y + 3 * S : cell.center.y - escSz * 0.5f;
+                GUI.DrawTexture(new Rect(cell.center.x - escSz * 0.5f, ey, escSz, escSz), KitFactory.Escudo(club.id), ScaleMode.ScaleToFit, true);
+                if (showSigla)
+                    UiKit.Text(new Rect(cell.x, cell.yMax - 16 * S, cell.width, 15 * S), club.sigla, midTiny, selectedHere ? myAccent : (selectedOther ? UiKit.TextDim : Color.white), 0f);
+
+                if (ui.Hit(cell))
+                {
+                    sel = clubItemIdx;
+                    DefinirClubeDoLado(lado, club.id);
+                }
+            }
+        }
+
         // --- preparar partida: opções em duas colunas + barra fixa de botões embaixo (nunca oculta o INICIAR)
         void DrawPartida(float W, float H)
         {
@@ -1074,32 +1635,25 @@ namespace Craquez
             Backdrop(W, H, W * 0.75f);
             float x0 = 70 * S;
             float intro = UiKit.EaseOut(telaTime / 0.4f);
-            bool fTimes = tela == Tela.Times;
-            UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), fTimes ? "AMISTOSO  •  ESCOLHA DOS TIMES" : "AMISTOSO  •  CONFIGURAÇÕES DA PARTIDA", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
-            if (fTimes)
+            UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), "AMISTOSO  •  CONFIGURAÇÕES DA PARTIDA", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
+
+            int homeId = ClubeDoLado(0);
+            int awayId = ClubeDoLado(1);
+            string homeName = homeId == 0 ? "Sorteado" : TeamCatalog.Obter(homeId).nome + " (Unif. " + (GameSettings.UniformeMandante + 1) + ")";
+            string awayName = awayId == 0 ? "Sorteado" : TeamCatalog.Obter(awayId).nome + " (Unif. " + (GameSettings.UniformeVisitante + 1) + ")";
+            float hx = x0;
+            float subY = 90 * S, badgeSz = 36 * S;
+            if (homeId > 0)
             {
-                UiKit.Text(new Rect(x0, 92 * S, W - x0 * 2f, 34 * S), "32 clubes • escolha seu time e o adversário nas setas ou clicando direto nos escudos", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+                GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(homeId), ScaleMode.ScaleToFit, true);
+                hx += badgeSz + 10 * S;
             }
-            else
+            if (awayId > 0)
             {
-                int homeId = GameSettings.TimeUsuario == 0 ? GameSettings.ClubeUsuario : GameSettings.ClubeAdversario;
-                int awayId = GameSettings.TimeUsuario == 0 ? GameSettings.ClubeAdversario : GameSettings.ClubeUsuario;
-                string homeName = homeId == 0 ? "Adversário sorteado" : TeamCatalog.Obter(homeId).nome;
-                string awayName = awayId == 0 ? "Adversário sorteado" : TeamCatalog.Obter(awayId).nome;
-                float hx = x0;
-                float subY = 90 * S, badgeSz = 36 * S;
-                if (homeId > 0)
-                {
-                    GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(homeId), ScaleMode.ScaleToFit, true);
-                    hx += badgeSz + 10 * S;
-                }
-                if (awayId > 0)
-                {
-                    GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(awayId), ScaleMode.ScaleToFit, true);
-                    hx += badgeSz + 12 * S;
-                }
-                UiKit.Text(new Rect(hx, 92 * S, W - hx - x0, 34 * S), homeName + "  x  " + awayName + "  •  ajuste a partida e as equipes", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+                GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(awayId), ScaleMode.ScaleToFit, true);
+                hx += badgeSz + 12 * S;
             }
+            UiKit.Text(new Rect(hx, 92 * S, W - hx - x0, 34 * S), homeName + "  x  " + awayName + "  •  ajuste a partida e as equipes", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
 
             // barra fixa no rodapé (sempre visível acima das dicas do footer)
             float bh = 82 * S;
@@ -1110,7 +1664,7 @@ namespace Craquez
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
             float secH = 28 * S, secGap = 10 * S, rowGap = 8 * S;
-            float rowH = fTimes ? Mathf.Clamp(availH * 0.115f, 44 * S, 64 * S) : FitTwoColumnRows(true, null, availH, secH, secGap, rowGap, 40 * S, 68 * S);
+            float rowH = FitTwoColumnRows(true, null, availH, secH, secGap, rowGap, 40 * S, 68 * S);
             float[] y = { startY, startY };
             int startIdx = -1, backIdx = -1;
             for (int i = 0; i < items.Count; i++)
@@ -1118,7 +1672,7 @@ namespace Craquez
                 var it = items[i];
                 if (it.tipo == Tipo.Botao)
                 {
-                    if (it.label == "INICIAR AMISTOSO" || it.label == "CONTINUAR") startIdx = i; else backIdx = i;
+                    if (it.label == "INICIAR AMISTOSO") startIdx = i; else backIdx = i;
                     continue;
                 }
                 int c = Mathf.Clamp(it.column, 0, 1);
@@ -1136,15 +1690,6 @@ namespace Craquez
                 y[c] += rowH + rowGap;
             }
 
-            if (fTimes)
-            {
-                float cardY = y[0] + 10 * S;
-                float cardH = by - 14 * S - cardY;
-                if (cardH >= 130 * S)
-                    DrawConfrontoCard(new Rect(x0, cardY, colW, cardH));
-                DrawClubGallery(new Rect(x0 + colW + colGap, startY, colW, availH), secH);
-            }
-
             // barra de botões fixa: INICIAR AMISTOSO (grande) + VOLTAR
             float startW = Mathf.Min(560 * S, (W - x0 * 2f) * 0.58f);
             float backW = Mathf.Min(300 * S, (W - x0 * 2f) * 0.32f);
@@ -1160,109 +1705,8 @@ namespace Craquez
                 UiKit.ShadowRect(b, 14 * S, 0.5f);
                 UiKit.RoundRect(b, start ? UiKit.Red : UiKit.A(UiKit.NavyLight, 0.95f), bh * 0.5f);
                 UiKit.RoundBorder(b, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
-                UiKit.Text(b, start ? (fTimes ? "CONTINUAR  ›" : "INICIAR AMISTOSO  ›") : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
+                UiKit.Text(b, start ? "INICIAR AMISTOSO  ›" : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
                 if (ui.Hit(b)) { sel = idx; Activate(items[idx]); }
-            }
-        }
-
-        /// <summary>Vitrine do confronto (Mandante x Visitante) com escudos grandes, estrelas, cidade e cores de uniforme.</summary>
-        void DrawConfrontoCard(Rect card)
-        {
-            UiKit.RoundRect(card, UiKit.A(UiKit.Navy, 0.86f), 18 * S);
-            UiKit.RoundBorder(card, UiKit.A(Color.white, 0.18f), 18 * S, 2 * S);
-
-            bool userHome = GameSettings.TimeUsuario == 0;
-            int homeId = userHome ? GameSettings.ClubeUsuario : GameSettings.ClubeAdversario;
-            int awayId = userHome ? GameSettings.ClubeAdversario : GameSettings.ClubeUsuario;
-
-            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter };
-            var midH2 = new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter };
-            var midSmall = new GUIStyle(ui.Small) { alignment = TextAnchor.MiddleCenter };
-
-            float sideW = (card.width - 76 * S) * 0.5f;
-            DrawClubSide(new Rect(card.x + 12 * S, card.y + 8 * S, sideW, card.height - 16 * S), homeId, userHome, "MANDANTE", midTiny, midH2, midSmall);
-            UiKit.Text(new Rect(card.center.x - 30 * S, card.center.y - 24 * S, 60 * S, 48 * S), "VS", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 2 * S);
-            DrawClubSide(new Rect(card.xMax - 12 * S - sideW, card.y + 8 * S, sideW, card.height - 16 * S), awayId, !userHome, "VISITANTE", midTiny, midH2, midSmall);
-        }
-
-        void DrawClubSide(Rect r, int clubId, bool isUser, string role, GUIStyle midTiny, GUIStyle midH2, GUIStyle midSmall)
-        {
-            UiKit.Text(new Rect(r.x, r.y, r.width, 22 * S), role + (isUser ? " • VOCÊ" : " • CPU"), midTiny, isUser ? UiKit.Cyan : UiKit.TextDim, 0f);
-            float crestSz = Mathf.Clamp(r.height * 0.46f, 52 * S, 118 * S);
-            Rect cr = new Rect(r.center.x - crestSz * 0.5f, r.y + 24 * S, crestSz, crestSz);
-            if (clubId > 0)
-            {
-                var club = TeamCatalog.Obter(clubId);
-                GUI.DrawTexture(cr, KitFactory.Escudo(clubId), ScaleMode.ScaleToFit, true);
-                float ty = cr.yMax + 4 * S;
-                UiKit.Text(new Rect(r.x, ty, r.width, 28 * S), club.nome + " (" + club.sigla + ")", midH2, Color.white, 0f);
-                UiKit.Text(new Rect(r.x, ty + 26 * S, r.width, 22 * S), new string('★', club.estrelas) + new string('☆', 5 - club.estrelas) + "  •  " + club.formacao, midSmall, UiKit.Yellow, 0f);
-                if (r.yMax - (ty + 48 * S) >= 18 * S)
-                    UiKit.Text(new Rect(r.x, ty + 46 * S, r.width, 20 * S), club.cidade + " • " + club.perfil, midTiny, UiKit.TextDim, 0f);
-                // barra com as cores do uniforme do clube
-                float swW = Mathf.Min(110 * S, r.width * 0.5f), swH = 6 * S;
-                Rect sw = new Rect(r.center.x - swW * 0.5f, r.yMax - swH - 4 * S, swW, swH);
-                KitDesign kit = role == "MANDANTE" ? club.casa : club.fora;
-                UiKit.RoundRect(new Rect(sw.x, sw.y, sw.width * 0.5f, sw.height), TeamBridge.ToColor(kit.principal), 3 * S);
-                UiKit.RoundRect(new Rect(sw.x + sw.width * 0.5f, sw.y, sw.width * 0.5f, sw.height), TeamBridge.ToColor(kit.secundaria), 3 * S);
-            }
-            else
-            {
-                UiKit.RoundRect(cr, UiKit.A(UiKit.NavyLight, 0.9f), crestSz * 0.25f);
-                UiKit.RoundBorder(cr, UiKit.Yellow, crestSz * 0.25f, 2 * S);
-                UiKit.Text(cr, "?", new GUIStyle(ui.Title) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                float ty = cr.yMax + 6 * S;
-                UiKit.Text(new Rect(r.x, ty, r.width, 28 * S), "SORTEADO", midH2, Color.white, 0f);
-                UiKit.Text(new Rect(r.x, ty + 26 * S, r.width, 22 * S), "Escolhido ao iniciar", midSmall, UiKit.TextDim, 0f);
-            }
-        }
-
-        /// <summary>Galeria visual com todos os 32 escudos dos clubes para visualização e seleção direta.</summary>
-        void DrawClubGallery(Rect area, float secH)
-        {
-            bool pickingOpponent = sel >= 0 && sel < items.Count && items[sel].label == "Adversário";
-            string hdr = pickingOpponent ? "GALERIA DE ESCUDOS  •  CLIQUE PARA ESCOLHER O ADVERSÁRIO" : "GALERIA DE ESCUDOS  •  CLIQUE PARA ESCOLHER SEU CLUBE";
-            UiKit.Text(new Rect(area.x + 4 * S, area.y, area.width, secH), hdr, ui.Tiny, UiKit.Cyan, 0f);
-
-            const int cols = 8, rows = 4;
-            float gx = area.x, gy = area.y + secH + 4 * S;
-            float gw = area.width, gh = Mathf.Max(120 * S, area.height - secH - 4 * S);
-            float gap = 6 * S;
-            float cellW = (gw - gap * (cols - 1)) / cols;
-            float cellH = (gh - gap * (rows - 1)) / rows;
-            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter };
-
-            var clubs = TeamCatalog.Todos;
-            for (int i = 0; i < clubs.Count && i < cols * rows; i++)
-            {
-                var club = clubs[i];
-                int col = i % cols, row = i / cols;
-                Rect cell = new Rect(gx + col * (cellW + gap), gy + row * (cellH + gap), cellW, cellH);
-                bool isUser = GameSettings.ClubeUsuario == club.id;
-                bool isOpp = GameSettings.ClubeAdversario == club.id;
-
-                Color bg = isUser ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.55f)
-                         : (isOpp ? Color.Lerp(UiKit.NavyLight, UiKit.Red, 0.45f) : UiKit.A(UiKit.NavyLight, 0.78f));
-                UiKit.RoundRect(cell, bg, 12 * S);
-                if (isUser || isOpp)
-                    UiKit.RoundBorder(cell, isUser ? UiKit.Cyan : UiKit.Yellow, 12 * S, 2.5f * S);
-
-                float escSz = Mathf.Min(cellW - 14 * S, cellH * 0.56f);
-                Rect er = new Rect(cell.center.x - escSz * 0.5f, cell.y + 6 * S, escSz, escSz);
-                GUI.DrawTexture(er, KitFactory.Escudo(club.id), ScaleMode.ScaleToFit, true);
-
-                UiKit.Text(new Rect(cell.x, er.yMax + 2 * S, cell.width, 20 * S), club.sigla, midTiny, isUser ? UiKit.Cyan : (isOpp ? UiKit.Yellow : Color.white), 0f);
-                if (cell.yMax - (er.yMax + 20 * S) >= 14 * S)
-                {
-                    string tag = isUser ? "VOCÊ" : (isOpp ? "ADV" : new string('★', club.estrelas));
-                    UiKit.Text(new Rect(cell.x, cell.yMax - 18 * S, cell.width, 16 * S), tag, midTiny, isUser ? UiKit.Cyan : UiKit.Yellow, 0f);
-                }
-
-                if (ui.Hit(cell))
-                {
-                    if (pickingOpponent) GameSettings.ClubeAdversario = club.id;
-                    else GameSettings.ClubeUsuario = club.id;
-                }
             }
         }
 
@@ -1337,16 +1781,22 @@ namespace Craquez
                         UiKit.RoundRect(v, UiKit.A(UiKit.Navy, 0.8f), vh * 0.5f);
                         UiKit.Text(new Rect(v.x + 6 * S, v.y, 34 * S, v.height), "‹", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
                         UiKit.Text(new Rect(v.xMax - 40 * S, v.y, 34 * S, v.height), "›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                        int rowClubId = it.label == "Seu clube" ? GameSettings.ClubeUsuario : (it.label == "Adversário" ? GameSettings.ClubeAdversario : 0);
+                        int rowClubId = it.label == "Clube" ? ClubeDoLado(it.column) : 0;
                         if (rowClubId > 0)
                         {
-                            float bSz = Mathf.Max(20 * S, v.height - 8 * S);
-                            GUI.DrawTexture(new Rect(v.x + 40 * S, v.y + (v.height - bSz) * 0.5f, bSz, bSz), KitFactory.Escudo(rowClubId), ScaleMode.ScaleToFit, true);
-                            UiKit.Text(new Rect(v.x + 44 * S + bSz, v.y, v.width - 84 * S - bSz, v.height), it.value(), ui.Pill, Color.white, 0f);
+                            float bSz = Mathf.Max(18 * S, v.height - 8 * S);
+                            GUI.DrawTexture(new Rect(v.x + 38 * S, v.y + (v.height - bSz) * 0.5f, bSz, bSz), KitFactory.Escudo(rowClubId), ScaleMode.ScaleToFit, true);
+                            UiKit.Text(new Rect(v.x + 42 * S + bSz, v.y, v.width - 82 * S - bSz, v.height), it.value(), ui.Pill, Color.white, 0f);
                         }
                         else
                         {
-                            UiKit.Text(new Rect(v.x + 40 * S, v.y, v.width - 80 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
+                            UiKit.Text(new Rect(v.x + 38 * S, v.y, v.width - 76 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
+                        }
+                        if (it.change != null && ui.Hit(new Rect(v.x, r.y, 48 * S, r.height)))
+                        {
+                            int idx = items.IndexOf(it);
+                            if (idx >= 0) sel = idx;
+                            it.change(-1);
                         }
                         break;
                     }

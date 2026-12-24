@@ -35,6 +35,7 @@ namespace Craquez
                      KVol = "craquez.volume", KPapel = "craquez.papel", KVib = "craquez.vibracao", KInv = "craquez.inverterX",
                      KMapa = "craquez.minimapa", KNomes = "craquez.nomes", KTempo = "craquez.tempo", KDif = "craquez.dificuldade", KDifAjuste = "craquez.dificuldade.ajuste", KVar = "craquez.var", KClube = "craquez.clube", KAdversario = "craquez.adversario",
                      KCamPartida = "craquez.cameraPartida.v19", KTime = "craquez.timeUsuario",
+                     KUnifMandante = "craquez.uniformeMandante", KUnifVisitante = "craquez.uniformeVisitante",
                      KJoy = "craquez.joystick", KTam = "craquez.tamanhoControles", KCorrerAnalog = "craquez.correrAnalogico",
                      KPasseAssist = "craquez.passeAssist",
                      KFormacao = "craquez.formacao", KEstilo = "craquez.estilo",
@@ -130,6 +131,20 @@ namespace Craquez
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt(KAdversario, 0), 0, TeamCatalog.Quantidade); }
             set { PlayerPrefs.SetInt(KAdversario, Mathf.Clamp(value, 0, TeamCatalog.Quantidade)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Uniforme do time mandante: 0 = I (Titular), 1 = II (Reserva), 2 = III (Alternativo).</summary>
+        public static int UniformeMandante
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt(KUnifMandante, 0), 0, TeamData.TotalUniformes - 1); }
+            set { PlayerPrefs.SetInt(KUnifMandante, Mathf.Clamp(value, 0, TeamData.TotalUniformes - 1)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Uniforme do time visitante: 0 = I (Titular), 1 = II (Reserva), 2 = III (Alternativo).</summary>
+        public static int UniformeVisitante
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt(KUnifVisitante, 1), 0, TeamData.TotalUniformes - 1); }
+            set { PlayerPrefs.SetInt(KUnifVisitante, Mathf.Clamp(value, 0, TeamData.TotalUniformes - 1)); PlayerPrefs.Save(); }
         }
 
         /// <summary>Campeonato/Copa em andamento (texto de <see cref="Competition.Serializar"/>); vazio = nenhum.</summary>

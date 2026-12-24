@@ -62,11 +62,44 @@ namespace Craquez
         public string formacao;      // "4-4-2", "4-3-3" ou "4-2-3-1"
         public int estilo;           // valor de EstiloJogo (0 Balanceado .. 4 Defensivo)
         public float pressao, linhaDefensiva, largura, verticalidade;
-        public KitDesign casa, fora;
+        public KitDesign casa, fora, alternativo;
         public Rgb goleiroCasa, goleiroFora;
         public CrestDesign escudo;
         public int estrelas;         // 1..5 para a tela de seleção
 
+        public const int TotalUniformes = 3;
+
         public float Media { get { return forca; } }
+
+        /// <summary>Retorna um dos 3 uniformes do clube: 0 = titular (casa), 1 = reserva (fora), 2 = alternativo (terceiro).</summary>
+        public KitDesign Uniforme(int indice)
+        {
+            switch (indice)
+            {
+                case 1: return fora;
+                case 2: return alternativo;
+                default: return casa;
+            }
+        }
+
+        public static string NomeUniforme(int indice)
+        {
+            switch (indice)
+            {
+                case 1: return "II • Reserva";
+                case 2: return "III • Alternativo";
+                default: return "I • Titular";
+            }
+        }
+
+        public static string RotuloCurtoUniforme(int indice)
+        {
+            switch (indice)
+            {
+                case 1: return "UNIFORME II";
+                case 2: return "UNIFORME III";
+                default: return "UNIFORME I";
+            }
+        }
     }
 }

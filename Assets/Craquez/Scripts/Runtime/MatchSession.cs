@@ -174,8 +174,8 @@ namespace Craquez
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Começa uma partida. userTeamIndex: 0 = Craquez FC, 1 = Atlético Celeste.</summary>
-        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade, int dificuldadeAjuste = DifficultyProfile.AjustePadrao, int clubeUsuarioId = 0, int clubeAdversarioId = 0)
+        /// <summary>Começa uma partida. userTeamIndex: 0 = mandante, 1 = visitante.</summary>
+        public void Begin(Clima clima, int userTeamIndex, int halfMinutes, int dificuldade, int dificuldadeAjuste = DifficultyProfile.AjustePadrao, int clubeUsuarioId = 0, int clubeAdversarioId = 0, int uniformeMandante = -1, int uniformeVisitante = -1)
         {
             if (Active) Teardown();
             savedRigPlayer = cameraRig.player;
@@ -244,7 +244,8 @@ namespace Craquez
             // clubes da partida (catálogo de 32 times): o usuário escolhe o seu; o adversário é fixo ou sorteado
             var clubUser = TeamCatalog.Obter(clubeUsuarioId > 0 ? clubeUsuarioId : GameSettings.ClubeUsuario);
             int advId = clubeAdversarioId > 0 ? clubeAdversarioId : GameSettings.ClubeAdversario;
-            if (advId <= 0 || advId == clubUser.id)
+            bool advSorteado = advId <= 0 || advId == clubUser.id;
+            if (advSorteado)
             {
                 do { advId = Random.Range(1, TeamCatalog.Quantidade + 1); } while (advId == clubUser.id);
             }
@@ -252,12 +253,22 @@ namespace Craquez
             var clubHome = userTeam == 0 ? clubUser : clubOpp;
             var clubAway = userTeam == 0 ? clubOpp : clubUser;
 
-            var confronto = KitChooser.Escolher(clubHome, clubAway);
+            int uCasa = uniformeMandante;
+            int uVis = uniformeVisitante;
+            if (advSorteado)
+            {
+                if (userTeam == 0 && uCasa >= 0 && uVis >= 0 && KitChooser.Confunde(clubHome.Uniforme(uCasa).principal, clubAway.Uniforme(uVis).principal))
+                    uVis = KitChooser.MelhorIndiceSemConflito(clubAway, clubHome.Uniforme(uCasa), uVis);
+                else if (userTeam == 1 && uCasa >= 0 && uVis >= 0 && KitChooser.Confunde(clubAway.Uniforme(uVis).principal, clubHome.Uniforme(uCasa).principal))
+                    uCasa = KitChooser.MelhorIndiceSemConflito(clubHome, clubAway.Uniforme(uVis), uCasa);
+            }
+
+            var confronto = KitChooser.Escolher(clubHome, clubAway, uCasa, uVis);
             Times = new[]
             {
                 new TimeInfo
                 {
-                    nome = clubHome.nome, sigla = clubHome.sigla, cor = TeamBridge.ToColor(clubHome.casa.principal), corSecundaria = TeamBridge.ToColor(clubHome.casa.secundaria),
+                    nome = clubHome.nome, sigla = clubHome.sigla, cor = TeamBridge.ToColor(confronto.casa.principal), corSecundaria = TeamBridge.ToColor(confronto.casa.secundaria),
                     club = clubHome,
                     indice = 0, attackDir = 1f, formacao = userTeam == 0 ? userFormacao : clubHome.formacao,
                     pressao = userTeam == 0 ? userPressao : clubHome.pressao,
@@ -265,7 +276,7 @@ namespace Craquez
                     largura = userTeam == 0 ? userLargura : clubHome.largura,
                     verticalidade = userTeam == 0 ? userVertical : clubHome.verticalidade,
                     kitA = kitA_Casa, kitB = kitB_Casa, kitGoleiro = kitB_GoleiroCasa, goleiroModeloA = false,
-                    kitDesenho = confronto.casa, corGoleiroKit = confronto.goleiroCasa, kitChave = "c"
+                    kitDesenho = confronto.casa, corGoleiroKit = confronto.goleiroCasa, kitChave = "u" + confronto.indiceCasa
                 },
                 new TimeInfo
                 {
@@ -277,7 +288,7 @@ namespace Craquez
                     largura = userTeam == 1 ? userLargura : clubAway.largura,
                     verticalidade = userTeam == 1 ? userVertical : clubAway.verticalidade,
                     kitA = kitA_Visitante, kitB = kitB_Visitante, kitGoleiro = kitA_GoleiroVisitante, goleiroModeloA = false,
-                    kitDesenho = confronto.visitante, corGoleiroKit = confronto.goleiroVisitante, kitChave = confronto.visitanteUsaReserva ? "f" : "c"
+                    kitDesenho = confronto.visitante, corGoleiroKit = confronto.goleiroVisitante, kitChave = "u" + confronto.indiceVisitante
                 }
             };
             for (int i = 0; i < 2; i++)
@@ -315,7 +326,7 @@ namespace Craquez
         Texture2D TexturaJogador(TimeInfo t, int visual)
         {
             var baseTex = PlayerLook.Textura(false, 0, visual, kitA_Casa);
-            return KitFactory.Uniforme(baseTex, t.kitChave + t.indice, t.kitDesenho, t.club.id, false);
+            return KitFactory.Uniforme(baseTex, t.kitChave + "_" + t.indice, t.kitDesenho, t.club.id, false);
         }
 
         void SpawnTeam(TimeInfo t, System.Random rng, float nivel)

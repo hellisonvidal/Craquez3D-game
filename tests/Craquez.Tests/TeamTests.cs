@@ -153,4 +153,41 @@ public class TeamTests
         var k2 = KitChooser.Escolher(TeamCatalog.Obter(3), TeamCatalog.Obter(15)); // vermelho x vermelho
         Assert.True(k2.visitanteUsaReserva);
     }
+
+    [Fact]
+    public void TodosOs32ClubesTemTresUniformesDistintos()
+    {
+        Assert.Equal(3, TeamData.TotalUniformes);
+        foreach (var t in TeamCatalog.Todos)
+        {
+            var u0 = t.Uniforme(0);
+            var u1 = t.Uniforme(1);
+            var u2 = t.Uniforme(2);
+            Assert.Equal(t.casa.principal, u0.principal);
+            Assert.Equal(t.fora.principal, u1.principal);
+            Assert.Equal(t.alternativo.principal, u2.principal);
+            Assert.True(Rgb.Distancia(u0.principal, u1.principal) >= 0.30f, t.nome + " I vs II");
+            Assert.True(Rgb.Distancia(u0.principal, u2.principal) >= 0.35f, t.nome + " I vs III");
+            Assert.True(Rgb.Distancia(u1.principal, u2.principal) >= 0.35f, t.nome + " II vs III");
+        }
+    }
+
+    [Fact]
+    public void EscolhaExplicitaDeUniformesRespeitaIndicesESemConflitoNosGoleiros()
+    {
+        var m = TeamCatalog.Obter(1);
+        var v = TeamCatalog.Obter(3);
+        for (int im = 0; im < TeamData.TotalUniformes; im++)
+            for (int iv = 0; iv < TeamData.TotalUniformes; iv++)
+            {
+                var k = KitChooser.Escolher(m, v, im, iv);
+                Assert.Equal(im, k.indiceCasa);
+                Assert.Equal(iv, k.indiceVisitante);
+                Assert.Equal(m.Uniforme(im).principal, k.casa.principal);
+                Assert.Equal(v.Uniforme(iv).principal, k.visitante.principal);
+                Assert.True(Rgb.Distancia(k.goleiroCasa, k.casa.principal) > 0.15f);
+                Assert.True(Rgb.Distancia(k.goleiroVisitante, k.visitante.principal) > 0.15f);
+                Assert.True(Rgb.Distancia(k.goleiroCasa, k.goleiroVisitante) > 0.15f);
+            }
+    }
 }
