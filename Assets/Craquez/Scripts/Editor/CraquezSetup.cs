@@ -862,17 +862,22 @@ namespace Craquez.EditorTools
             var ac = NewController("Goleiro");
             ac.AddParameter("Lateral", AnimatorControllerParameterType.Float);
             ac.AddParameter("Forward", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Alert", AnimatorControllerParameterType.Float);
             ac.AddParameter("Mirror", AnimatorControllerParameterType.Bool);
             ac.AddParameter("DiveSpeed", AnimatorControllerParameterType.Float);
             var pars = ac.parameters;
-            foreach (var par in pars) if (par.name == "DiveSpeed") par.defaultFloat = 1f;
+            for (int i = 0; i < pars.Length; i++)
+            {
+                if (pars[i].name == "DiveSpeed") pars[i].defaultFloat = 1f;
+                if (pars[i].name == "Alert") pars[i].defaultFloat = 0.6f;
+            }
             ac.parameters = pars;
             var sm = ac.layers[0].stateMachine;
 
-            // Usa as animações gratuitas do Mixamo para goleiros (Animations/Goleiro/*.fbx, captura de movimento completa com braços/mãos livres),
-            // recorrendo a Goleiro/Jogadas apenas para clipes auxiliares que não existem no pacote Mixamo (ex.: GK_TiroDeMeta, GK_PegarBola).
-            AnimationClip GkClip(string n) => Clip("Goleiro", n) ?? Clip("Goleiro/Jogadas", n);
-            var idle = GkClip("GK_Pronto") ?? GkClip("GK_Espera");
+            // 100% animações Mixamo gratuitas para goleiros (Animations/Goleiro/*.fbx), sem clipes sintéticos rígidos
+            AnimationClip GkClip(string n) => Clip("Goleiro", n);
+            var readyIdle = GkClip("GK_Pronto");
+            var waitClip = GkClip("GK_Espera") ?? readyIdle;
             var left = GkClip("GK_DeslocarEsq");
             var right = GkClip("GK_DeslocarDir");
             var walkFwd = GkClip("GK_Andar");
@@ -885,7 +890,21 @@ namespace Craquez.EditorTools
             bt.blendParameter = "Lateral";
             bt.blendParameterY = "Forward";
             bt.useAutomaticThresholds = false;
-            bt.AddChild(idle, new Vector2(0f, 0f));
+
+            // Postura base em (0,0): transita suavemente entre GK_Espera (ereto, braços naturais) e GK_Pronto (agachado alerta)
+            var basePosture = new BlendTree
+            {
+                name = "PosturaBase",
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Alert",
+                useAutomaticThresholds = false,
+                hideFlags = HideFlags.HideInHierarchy
+            };
+            AssetDatabase.AddObjectToAsset(basePosture, ac);
+            basePosture.AddChild(waitClip, 0f);
+            basePosture.AddChild(readyIdle ?? waitClip, 1f);
+            bt.AddChild(basePosture, new Vector2(0f, 0f));
+
             if (walkFwd != null) bt.AddChild(walkFwd, new Vector2(0f, 1.55f));
             if (runFwd != null) bt.AddChild(runFwd, new Vector2(0f, 5.10f));
             if (left != null) bt.AddChild(left, new Vector2(-2.20f, 0f));
@@ -914,11 +933,13 @@ namespace Craquez.EditorTools
 
             var fallen = sm.AddState("GK_Caido");
             fallen.motion = GkClip("GK_Caido");
+            fallen.speed = 1.35f;
             fallen.mirrorParameterActive = true;
             fallen.mirrorParameter = "Mirror";
+
             var getUp = sm.AddState("GK_Levantar");
             getUp.motion = GkClip("GK_Levantar");
-            getUp.speed = 1.2f;
+            getUp.speed = 1.25f;
             getUp.mirrorParameterActive = true;
             getUp.mirrorParameter = "Mirror";
 
@@ -930,19 +951,21 @@ namespace Craquez.EditorTools
             puntBall.motion = GkClip("GK_Chutao");
             puntBall.speed = 1.1f;
 
+            // Tiro de meta e pegar bola 100% Mixamo (elimina os clipes sintéticos de braços travados)
             var goalKickBall = sm.AddState("GK_TiroDeMeta");
-            goalKickBall.motion = GkClip("GK_TiroDeMeta") ?? GkClip("GK_Chutao");
-            goalKickBall.speed = 1.05f;
+            goalKickBall.motion = Clip("Jogador", "ChuteColocado") ?? GkClip("GK_Chutao");
+            goalKickBall.speed = 1.15f;
 
             var pickUpBall = sm.AddState("GK_PegarBola");
-            pickUpBall.motion = GkClip("GK_PegarBola") ?? GkClip("GK_PosicionarBola");
-            pickUpBall.speed = 1.05f;
+            pickUpBall.motion = GkClip("GK_PosicionarBola");
+            pickUpBall.speed = 1.15f;
 
             var directWall = sm.AddState("GK_Orientar");
             directWall.motion = GkClip("GK_Orientar");
 
             var placeBall = sm.AddState("GK_PosicionarBola");
             placeBall.motion = GkClip("GK_PosicionarBola");
+            placeBall.speed = 1.15f;
 
             var missReact = sm.AddState("GK_Frustracao");
             missReact.motion = GkClip("GK_Frustracao");
@@ -954,24 +977,25 @@ namespace Craquez.EditorTools
             slideSave.mirrorParameter = "Mirror";
 
             var waitIdle = sm.AddState("GK_Espera");
-            waitIdle.motion = GkClip("GK_Espera") ?? GkClip("GK_Parado");
+            waitIdle.motion = waitClip;
 
             var punchJump = sm.AddState("GK_Soco");
             punchJump.motion = GkClip("GK_Soco");
             punchJump.speed = 1.15f;
 
-            var t = getUp.AddTransition(loco); t.hasExitTime = true; t.exitTime = 0.92f; t.duration = 0.2f;
+            var t = getUp.AddTransition(loco); t.hasExitTime = true; t.exitTime = 0.90f; t.duration = 0.20f;
+            var tFall = fallen.AddTransition(getUp); tFall.hasExitTime = true; tFall.exitTime = 0.36f; tFall.duration = 0.16f;
             var t2 = jump.AddTransition(loco); t2.hasExitTime = true; t2.exitTime = 0.95f; t2.duration = 0.25f;
             var t3 = block.AddTransition(loco); t3.hasExitTime = true; t3.exitTime = 0.95f; t3.duration = 0.3f;
-            var t4 = dive.AddTransition(getUp); t4.hasExitTime = true; t4.exitTime = 0.97f; t4.duration = 0.2f;
+            var t4 = dive.AddTransition(fallen); t4.hasExitTime = true; t4.exitTime = 0.94f; t4.duration = 0.14f;
             var t5 = throwBall.AddTransition(loco); t5.hasExitTime = true; t5.exitTime = 0.92f; t5.duration = 0.25f;
             var t6 = puntBall.AddTransition(loco); t6.hasExitTime = true; t6.exitTime = 0.90f; t6.duration = 0.25f;
-            var t6b = goalKickBall.AddTransition(loco); t6b.hasExitTime = true; t6b.exitTime = 0.92f; t6b.duration = 0.22f;
+            var t6b = goalKickBall.AddTransition(loco); t6b.hasExitTime = true; t6b.exitTime = 0.90f; t6b.duration = 0.22f;
             var t6c = pickUpBall.AddTransition(loco); t6c.hasExitTime = true; t6c.exitTime = 0.94f; t6c.duration = 0.2f;
             var t7 = directWall.AddTransition(loco); t7.hasExitTime = true; t7.exitTime = 0.95f; t7.duration = 0.25f;
             var t8 = placeBall.AddTransition(loco); t8.hasExitTime = true; t8.exitTime = 0.95f; t8.duration = 0.2f;
             var t9 = missReact.AddTransition(loco); t9.hasExitTime = true; t9.exitTime = 0.95f; t9.duration = 0.25f;
-            var t10 = slideSave.AddTransition(getUp); t10.hasExitTime = true; t10.exitTime = 0.92f; t10.duration = 0.2f;
+            var t10 = slideSave.AddTransition(fallen); t10.hasExitTime = true; t10.exitTime = 0.90f; t10.duration = 0.14f;
             var t11 = waitIdle.AddTransition(loco); t11.hasExitTime = true; t11.exitTime = 0.95f; t11.duration = 0.25f;
             var t12 = punchJump.AddTransition(loco); t12.hasExitTime = true; t12.exitTime = 0.95f; t12.duration = 0.22f;
 

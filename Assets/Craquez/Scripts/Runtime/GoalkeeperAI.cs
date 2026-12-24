@@ -121,8 +121,14 @@ namespace Craquez
 
         static readonly int LateralHash = Animator.StringToHash("Lateral");
         static readonly int ForwardHash = Animator.StringToHash("Forward");
+        static readonly int AlertHash = Animator.StringToHash("Alert");
         static readonly int MirrorHash = Animator.StringToHash("Mirror");
         static readonly int DiveSpeedHash = Animator.StringToHash("DiveSpeed");
+        bool hasAlertParam;
+        bool arcSettled;
+        string pendingGesture;
+        float gestureHoldUntil;
+        float nextOrientAt = 6f;
 
         Vector3 GoalCenter { get { return new Vector3(Mathf.Sign(side) * Arena.HalfLength, 0f, 0f); } }
 
@@ -152,6 +158,12 @@ namespace Craquez
                 var relay = anim.GetComponent<IKRelay>();
                 if (relay == null) relay = anim.gameObject.AddComponent<IKRelay>();
                 relay.onIK = OnIK;
+
+                if (anim.runtimeAnimatorController != null)
+                {
+                    foreach (var par in anim.parameters)
+                        if (par.nameHash == AlertHash && par.type == AnimatorControllerParameterType.Float) hasAlertParam = true;
+                }
 
                 // Remove quaisquer SphereColliders brutos residuais nos ossos (evita "mãos de alface" e rebotes aleatórios)
                 foreach (var c in anim.GetComponentsInChildren<Collider>(true))
@@ -681,11 +693,17 @@ namespace Craquez
                         SetCapsuleStanding(true);
                         if (sockets != null) sockets.lockHipsHorizontalInPlace = true;
                         if (anim != null) anim.SetBool(MirrorHash, false);
+                        if (!string.IsNullOrEmpty(pendingGesture))
+                        {
+                            string g = pendingGesture;
+                            pendingGesture = null;
+                            PlayGesture(g);
+                        }
                     }
                     break;
 
                 case Estado.ComBola:
-                    if (repo != Reposicao.TiroDeMeta || goalKickStage == EtapaTiroMeta.Pronto)
+                    if (repo == Reposicao.Arremesso || repo == Reposicao.Chutao || diving)
                         velocity = Vector3.zero;
                     ikWeight = Mathf.MoveTowards(ikWeight, 0f, dt * 6f);
                     if (diving && stateTime > 0.95f && repo == Reposicao.Nenhuma)
@@ -704,6 +722,14 @@ namespace Craquez
             {
                 if (!anim.enabled) anim.enabled = true;
                 if (velocity.sqrMagnitude < 0.002f) velocity = Vector3.zero;
+                if (hasAlertParam)
+                {
+                    float ballDist = ball != null
+                        ? Vector3.Distance(new Vector3(ball.transform.position.x, 0f, ball.transform.position.z), GoalCenter)
+                        : 50f;
+                    float targetAlert = (State == Estado.ComBola) ? 0f : Mathf.InverseLerp(34f, 20f, ballDist);
+                    anim.SetFloat(AlertHash, targetAlert, 0.22f, dt);
+                }
                 LocomotionAnim.Drive2D(anim, LateralHash, ForwardHash, 0, velocity, transform, locoWalkSpeed, locoRunSpeed, locoShuffleSpeed, locoBackSpeed, dt, 0.045f);
             }
 
@@ -823,6 +849,24 @@ namespace Craquez
                 }
             }
 
+            // Gesto ativo (GK_Orientar, GK_Frustracao, GK_Espera): permanece plantado sem deslizar, mas interrompe na hora se surgir perigo
+            if (Time.time < gestureHoldUntil)
+            {
+                if (shotInFlight || reactAt > 0f || claimingCross || externalRushRequest || dist < 17f)
+                {
+                    gestureHoldUntil = 0f;
+                    if (anim != null) anim.CrossFadeInFixedTime("Locomocao", 0.14f);
+                }
+                else
+                {
+                    velocity = Vector3.zero;
+                    Vector3 gLook = bp - transform.position; gLook.y = 0f;
+                    if (gLook.sqrMagnitude > 0.01f)
+                        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(gLook), 320f * dt);
+                    return;
+                }
+            }
+
             // Calcula o arco da bissetriz entre o centro do gol e os postes
             Vector3 leftPost = g + new Vector3(0f, 0f, Arena.GoalHalfWidth);
             Vector3 rightPost = g + new Vector3(0f, 0f, -Arena.GoalHalfWidth);
@@ -882,7 +926,7 @@ namespace Craquez
                     {
                         if (nearestOpp < 1.5f && !forbidHands && InsideOwnPenaltyArea(bp) && InsideOwnPenaltyArea(transform.position))
                         {
-                            // Abafamento rápido nos pés do atacante (K-block + encaixe!)
+                            // Abafamento rápido nos pés do atacante (GK_Carrinho + encaixe!)
                             ActiveQuadrant = QuadranteDefesa.GK_FootSave;
                             Grab();
                             return;
@@ -894,10 +938,26 @@ namespace Craquez
             }
 
             Vector3 toTarget = target - transform.position; toTarget.y = 0f;
-            float maxSpeed = (rushingOut || claimingCross) ? 6.6f : maxShuffleSpeed;
-            Vector3 desired = toTarget.magnitude < 0.07f ? Vector3.zero : Vector3.ClampMagnitude(toTarget * (rushingOut ? 4.4f : 3.4f), maxSpeed);
-            float accel = desired.magnitude < velocity.magnitude ? shuffleDeceleration : shuffleAcceleration;
+            float distToTarget = toTarget.magnitude;
+            float enterStop = (rushingOut || claimingCross) ? 0.06f : (dist < 22f ? 0.12f : 0.22f);
+            float exitStop = (rushingOut || claimingCross) ? 0.10f : (dist < 22f ? 0.26f : 0.48f);
+            if (distToTarget <= enterStop) arcSettled = true;
+            else if (arcSettled && distToTarget > exitStop) arcSettled = false;
+
+            bool calmFarWalk = !rushingOut && !claimingCross && dist > 30f;
+            float maxSpeed = (rushingOut || claimingCross) ? 6.4f : (calmFarWalk ? 1.85f : maxShuffleSpeed);
+            Vector3 desired = (arcSettled && !rushingOut && !claimingCross)
+                ? Vector3.zero
+                : Vector3.ClampMagnitude(toTarget * (rushingOut ? 4.4f : (calmFarWalk ? 2.4f : 3.4f)), maxSpeed);
+            float accel = desired.magnitude < velocity.magnitude ? shuffleDeceleration : (calmFarWalk ? 9f : shuffleAcceleration);
             velocity = Vector3.MoveTowards(velocity, desired, accel * dt);
+
+            // Plantado e bola intermediária: orienta a defesa (GK_Orientar) ou relaxa os braços (GK_Espera) periodicamente
+            if (arcSettled && !rushingOut && !claimingCross && !ball.IsHeld && dist > 23f && dist < 48f && Time.time >= nextOrientAt)
+            {
+                nextOrientAt = Time.time + Random.Range(12f, 20f);
+                PlayGesture(dist > 36f && Random.value < 0.45f ? "GK_Espera" : "GK_Orientar");
+            }
 
             Vector3 p = transform.position + velocity * dt;
             // Impede entrar para trás da rede ou atravessar as traves
@@ -931,7 +991,10 @@ namespace Craquez
             if (look.sqrMagnitude < 0.01f) look = Out;
             if (!rushingOut && Vector3.Dot(look.normalized, Out) < 0.1f)
                 look = Vector3.Lerp(look.normalized, Out, 0.6f);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look), 460f * dt);
+            // Com a bola longe, caminha virando naturalmente o corpo na direção da passada (usa GK_Andar em vez de deslizar de lado agachado)
+            if (calmFarWalk && gkSpeed > 0.35f)
+                look = Vector3.Slerp(look.normalized, velocity.normalized, 0.72f);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look), 420f * dt);
         }
 
         void PunchClear(Vector3 bp)
@@ -1613,12 +1676,37 @@ namespace Craquez
             if (repo == Reposicao.Nenhuma)
             {
                 if (State != Estado.ComBola) return;
+                float dtHold = Time.deltaTime;
                 // Goleiro do time do usuário espera o comando do usuário (só repõe automaticamente perto de 6,8s p/ evitar infração de 8s)
-                float wait = userTeamKeeper ? 6.8f : ((diving || stateTime > 1.2f) ? 1.35f : 0.85f);
-                if (userTeamKeeper && !diving && userAimDir.sqrMagnitude > 0.04f)
+                float wait = userTeamKeeper ? 6.8f : ((diving || stateTime > 1.2f) ? 1.55f : 1.15f);
+                // Caminha com a bola nas mãos (GK_Andar) avançando alguns passos rumo à entrada da área antes de repor
+                if (!diving && ball.IsHeld && stateTime > 0.25f && stateTime < wait - 0.25f)
                 {
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(userAimDir), 360f * Time.deltaTime);
+                    Vector3 launchSpot = GoalCenter + Out * 5.0f + new Vector3(0f, 0f, Mathf.Clamp(transform.position.z * 0.65f, -3.6f, 3.6f));
+                    Vector3 toLaunch = new Vector3(launchSpot.x - transform.position.x, 0f, launchSpot.z - transform.position.z);
+                    if (toLaunch.magnitude > 0.55f)
+                    {
+                        Vector3 walkVel = toLaunch.normalized * Mathf.Min(1.55f, toLaunch.magnitude * 1.8f);
+                        velocity = Vector3.MoveTowards(velocity, walkVel, 8f * dtHold);
+                        Vector3 nextPos = transform.position + velocity * dtHold;
+                        nextPos.y = 0f;
+                        transform.position = nextPos;
+                    }
+                    else
+                    {
+                        velocity = Vector3.MoveTowards(velocity, Vector3.zero, 12f * dtHold);
+                    }
                 }
+                else
+                {
+                    velocity = Vector3.MoveTowards(velocity, Vector3.zero, 14f * dtHold);
+                }
+
+                Vector3 faceHold = (userTeamKeeper && userAimDir.sqrMagnitude > 0.04f) ? userAimDir : (velocity.sqrMagnitude > 0.04f ? velocity : Out);
+                faceHold.y = 0f;
+                if (!diving && faceHold.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(faceHold), 320f * dtHold);
+
                 // Ensure ball stays firmly in hands while waiting
                 if (ball.IsHeld && sockets != null && sockets.GK_CatchSocket != null)
                 {
@@ -1662,7 +1750,7 @@ namespace Craquez
                         }
                         else
                         {
-                            MoveKeeperDuringGoalKickPrep(loose, 4.4f, dt);
+                            MoveKeeperDuringGoalKickPrep(loose, 2.55f, dt);
                         }
                         return;
                     }
@@ -1699,7 +1787,7 @@ namespace Craquez
                         }
                         else
                         {
-                            MoveKeeperDuringGoalKickPrep(placeStand, 4.2f, dt);
+                            MoveKeeperDuringGoalKickPrep(placeStand, 1.90f, dt);
                         }
                         return;
                     }
@@ -1728,25 +1816,37 @@ namespace Craquez
                 {
                     Vector3 baseSpot = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z);
                     Vector3 aimN = userAimDir.normalized;
-                    transform.position = Vector3.Lerp(transform.position, baseSpot - aimN * 1.45f, 8f * Time.deltaTime);
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(aimN), 320f * Time.deltaTime);
+                    Vector3 desiredStand = baseSpot - aimN * 1.45f;
+                    Vector3 diff = desiredStand - transform.position; diff.y = 0f;
+                    velocity = diff.magnitude > 0.04f ? Vector3.ClampMagnitude(diff * 5f, 2.1f) : Vector3.zero;
+                    transform.position += velocity * dt;
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(aimN), 320f * dt);
                 }
-                // Passada de aproximação (run-up) até a bola no gramado e disparo de GK_TiroDeMeta (mãos livres!)
-                if (!repoReleased && t >= repoAt - 0.42f)
+                else if (!repoReleased && t >= repoAt - 0.42f)
                 {
+                    // Passada de aproximação (run-up) até a bola no gramado e disparo de GK_TiroDeMeta (mãos livres!)
                     Vector3 toBall = new Vector3(goalKickSpot.x, 0f, goalKickSpot.z) - transform.position;
                     toBall.y = 0f;
-                    if (toBall.magnitude > 0.52f)
+                    if (toBall.magnitude > 0.52f && t < repoAt - 0.16f)
                     {
-                        Vector3 stepDir = toBall.normalized;
-                        transform.position += stepDir * Mathf.Min(2.4f * Time.deltaTime, toBall.magnitude - 0.52f);
+                        velocity = toBall.normalized * Mathf.Min(2.4f, (toBall.magnitude - 0.52f) * 6f);
+                        transform.position += velocity * dt;
                     }
-                    if (t < repoAt - 0.28f && anim != null)
+                    else
+                    {
+                        velocity = Vector3.zero;
+                    }
+                    if (t >= repoAt - 0.30f && t < repoAt - 0.20f && anim != null)
                         anim.CrossFadeInFixedTime(GoalKickAnimState(), 0.08f);
+                }
+                else
+                {
+                    velocity = Vector3.zero;
                 }
                 if (!repoReleased && t >= repoAt)
                 {
                     repoReleased = true;
+                    velocity = Vector3.zero;
                     if (!repoTarget.HasValue && distributionTarget != null) repoTarget = distributionTarget();
                     Vector3 d = FieldDirection();
                     transform.rotation = Quaternion.LookRotation(d);
@@ -1843,11 +1943,21 @@ namespace Craquez
             }
         }
 
-        /// <summary>Gesto do goleiro (ex.: frustração depois do gol), só quando está em pé posicionado.</summary>
+        /// <summary>Gesto do goleiro (GK_Frustracao após gol sofrido, GK_Orientar na barreira/marcação, GK_Espera): agenda caso esteja levantando e trava deslocamento para não deslizar.</summary>
         public void PlayGesture(string state)
         {
-            if (anim != null && State == Estado.Posicionando && anim.HasState(0, Animator.StringToHash(state)))
-                anim.CrossFadeInFixedTime(state, 0.2f);
+            if (anim == null || string.IsNullOrEmpty(state)) return;
+            if (State == Estado.Defendendo || State == Estado.Recuperando || diving)
+            {
+                pendingGesture = state;
+                return;
+            }
+            if (State == Estado.Posicionando && anim.HasState(0, Animator.StringToHash(state)))
+            {
+                velocity = Vector3.zero;
+                gestureHoldUntil = Time.time + (state == "GK_Frustracao" ? 1.85f : 1.35f);
+                anim.CrossFadeInFixedTime(state, 0.18f);
+            }
         }
 
         void Grab()

@@ -848,10 +848,13 @@ namespace Craquez
                     Rect rr = new Rect(p.x + 12 * S, p.y + 12 * S + (i + 1) * rh, p.width - 24 * S, rh - 4 * S);
                     if (j.casa == comp.usuario || j.fora == comp.usuario) UiKit.RoundRect(rr, UiKit.A(UiKit.Blue, 0.55f), 10 * S);
                     string pl = j.jogado ? j.golsCasa + " x " + j.golsFora + (j.penCasa != j.penFora ? "  (" + j.penCasa + "-" + j.penFora + " pen)" : "") : "x";
-                    float half = rr.width * 0.5f - 80 * S;
+                    float escSz = Mathf.Max(22 * S, rr.height - 8 * S);
+                    float half = rr.width * 0.5f - 84 * S - escSz;
                     UiKit.Text(new Rect(rr.x + 10 * S, rr.y, half, rr.height), TeamCatalog.Obter(j.casa).nome, new GUIStyle(ui.Body) { alignment = TextAnchor.MiddleRight }, Color.white, 0f);
-                    UiKit.Text(new Rect(rr.center.x - 80 * S, rr.y, 160 * S, rr.height), pl, mid, UiKit.Yellow, 0f);
-                    UiKit.Text(new Rect(rr.center.x + 90 * S, rr.y, half, rr.height), TeamCatalog.Obter(j.fora).nome, left, Color.white, 0f);
+                    GUI.DrawTexture(new Rect(rr.center.x - 80 * S - escSz, rr.y + (rr.height - escSz) * 0.5f, escSz, escSz), KitFactory.Escudo(j.casa), ScaleMode.ScaleToFit, true);
+                    UiKit.Text(new Rect(rr.center.x - 76 * S, rr.y, 152 * S, rr.height), pl, mid, UiKit.Yellow, 0f);
+                    GUI.DrawTexture(new Rect(rr.center.x + 80 * S, rr.y + (rr.height - escSz) * 0.5f, escSz, escSz), KitFactory.Escudo(j.fora), ScaleMode.ScaleToFit, true);
+                    UiKit.Text(new Rect(rr.center.x + 88 * S + escSz, rr.y, half, rr.height), TeamCatalog.Obter(j.fora).nome, left, Color.white, 0f);
                 }
             }
         }
@@ -1073,7 +1076,30 @@ namespace Craquez
             float intro = UiKit.EaseOut(telaTime / 0.4f);
             bool fTimes = tela == Tela.Times;
             UiKit.Text(new Rect(x0, 26 * S, W - x0 * 2f, 72 * S), fTimes ? "AMISTOSO  •  ESCOLHA DOS TIMES" : "AMISTOSO  •  CONFIGURAÇÕES DA PARTIDA", ui.Title, new Color(1f, 1f, 1f, intro), 3 * S);
-            UiKit.Text(new Rect(x0, 92 * S, W - x0 * 2f, 34 * S), fTimes ? "32 clubes • escolha o seu time, o adversário e o mando de campo" : (TeamCatalog.Obter(GameSettings.ClubeUsuario).nome + " x " + (GameSettings.ClubeAdversario == 0 ? "adversário sorteado" : TeamCatalog.Obter(GameSettings.ClubeAdversario).nome) + " • ajuste a partida e as equipes"), ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+            if (fTimes)
+            {
+                UiKit.Text(new Rect(x0, 92 * S, W - x0 * 2f, 34 * S), "32 clubes • escolha seu time e o adversário nas setas ou clicando direto nos escudos", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+            }
+            else
+            {
+                int homeId = GameSettings.TimeUsuario == 0 ? GameSettings.ClubeUsuario : GameSettings.ClubeAdversario;
+                int awayId = GameSettings.TimeUsuario == 0 ? GameSettings.ClubeAdversario : GameSettings.ClubeUsuario;
+                string homeName = homeId == 0 ? "Adversário sorteado" : TeamCatalog.Obter(homeId).nome;
+                string awayName = awayId == 0 ? "Adversário sorteado" : TeamCatalog.Obter(awayId).nome;
+                float hx = x0;
+                float subY = 90 * S, badgeSz = 36 * S;
+                if (homeId > 0)
+                {
+                    GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(homeId), ScaleMode.ScaleToFit, true);
+                    hx += badgeSz + 10 * S;
+                }
+                if (awayId > 0)
+                {
+                    GUI.DrawTexture(new Rect(hx, subY, badgeSz, badgeSz), KitFactory.Escudo(awayId), ScaleMode.ScaleToFit, true);
+                    hx += badgeSz + 12 * S;
+                }
+                UiKit.Text(new Rect(hx, 92 * S, W - hx - x0, 34 * S), homeName + "  x  " + awayName + "  •  ajuste a partida e as equipes", ui.Body, UiKit.A(UiKit.TextDim, intro), 0f);
+            }
 
             // barra fixa no rodapé (sempre visível acima das dicas do footer)
             float bh = 82 * S;
@@ -1084,7 +1110,7 @@ namespace Craquez
             float colGap = 40 * S;
             float colW = Mathf.Min((W - x0 * 2f - colGap) / 2f, 820 * S);
             float secH = 28 * S, secGap = 10 * S, rowGap = 8 * S;
-            float rowH = FitTwoColumnRows(true, null, availH, secH, secGap, rowGap, 40 * S, 68 * S);
+            float rowH = fTimes ? Mathf.Clamp(availH * 0.115f, 44 * S, 64 * S) : FitTwoColumnRows(true, null, availH, secH, secGap, rowGap, 40 * S, 68 * S);
             float[] y = { startY, startY };
             int startIdx = -1, backIdx = -1;
             for (int i = 0; i < items.Count; i++)
@@ -1110,6 +1136,15 @@ namespace Craquez
                 y[c] += rowH + rowGap;
             }
 
+            if (fTimes)
+            {
+                float cardY = y[0] + 10 * S;
+                float cardH = by - 14 * S - cardY;
+                if (cardH >= 130 * S)
+                    DrawConfrontoCard(new Rect(x0, cardY, colW, cardH));
+                DrawClubGallery(new Rect(x0 + colW + colGap, startY, colW, availH), secH);
+            }
+
             // barra de botões fixa: INICIAR AMISTOSO (grande) + VOLTAR
             float startW = Mathf.Min(560 * S, (W - x0 * 2f) * 0.58f);
             float backW = Mathf.Min(300 * S, (W - x0 * 2f) * 0.32f);
@@ -1127,6 +1162,107 @@ namespace Craquez
                 UiKit.RoundBorder(b, focus ? UiKit.Yellow : UiKit.A(Color.white, 0.4f), bh * 0.5f, (focus ? 4 : 2) * S);
                 UiKit.Text(b, start ? (fTimes ? "CONTINUAR  ›" : "INICIAR AMISTOSO  ›") : "‹  VOLTAR", new GUIStyle(start ? ui.H1 : ui.H2) { alignment = TextAnchor.MiddleCenter }, Color.white, 2 * S);
                 if (ui.Hit(b)) { sel = idx; Activate(items[idx]); }
+            }
+        }
+
+        /// <summary>Vitrine do confronto (Mandante x Visitante) com escudos grandes, estrelas, cidade e cores de uniforme.</summary>
+        void DrawConfrontoCard(Rect card)
+        {
+            UiKit.RoundRect(card, UiKit.A(UiKit.Navy, 0.86f), 18 * S);
+            UiKit.RoundBorder(card, UiKit.A(Color.white, 0.18f), 18 * S, 2 * S);
+
+            bool userHome = GameSettings.TimeUsuario == 0;
+            int homeId = userHome ? GameSettings.ClubeUsuario : GameSettings.ClubeAdversario;
+            int awayId = userHome ? GameSettings.ClubeAdversario : GameSettings.ClubeUsuario;
+
+            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter };
+            var midH2 = new GUIStyle(ui.H2) { alignment = TextAnchor.MiddleCenter };
+            var midSmall = new GUIStyle(ui.Small) { alignment = TextAnchor.MiddleCenter };
+
+            float sideW = (card.width - 76 * S) * 0.5f;
+            DrawClubSide(new Rect(card.x + 12 * S, card.y + 8 * S, sideW, card.height - 16 * S), homeId, userHome, "MANDANTE", midTiny, midH2, midSmall);
+            UiKit.Text(new Rect(card.center.x - 30 * S, card.center.y - 24 * S, 60 * S, 48 * S), "VS", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 2 * S);
+            DrawClubSide(new Rect(card.xMax - 12 * S - sideW, card.y + 8 * S, sideW, card.height - 16 * S), awayId, !userHome, "VISITANTE", midTiny, midH2, midSmall);
+        }
+
+        void DrawClubSide(Rect r, int clubId, bool isUser, string role, GUIStyle midTiny, GUIStyle midH2, GUIStyle midSmall)
+        {
+            UiKit.Text(new Rect(r.x, r.y, r.width, 22 * S), role + (isUser ? " • VOCÊ" : " • CPU"), midTiny, isUser ? UiKit.Cyan : UiKit.TextDim, 0f);
+            float crestSz = Mathf.Clamp(r.height * 0.46f, 52 * S, 118 * S);
+            Rect cr = new Rect(r.center.x - crestSz * 0.5f, r.y + 24 * S, crestSz, crestSz);
+            if (clubId > 0)
+            {
+                var club = TeamCatalog.Obter(clubId);
+                GUI.DrawTexture(cr, KitFactory.Escudo(clubId), ScaleMode.ScaleToFit, true);
+                float ty = cr.yMax + 4 * S;
+                UiKit.Text(new Rect(r.x, ty, r.width, 28 * S), club.nome + " (" + club.sigla + ")", midH2, Color.white, 0f);
+                UiKit.Text(new Rect(r.x, ty + 26 * S, r.width, 22 * S), new string('★', club.estrelas) + new string('☆', 5 - club.estrelas) + "  •  " + club.formacao, midSmall, UiKit.Yellow, 0f);
+                if (r.yMax - (ty + 48 * S) >= 18 * S)
+                    UiKit.Text(new Rect(r.x, ty + 46 * S, r.width, 20 * S), club.cidade + " • " + club.perfil, midTiny, UiKit.TextDim, 0f);
+                // barra com as cores do uniforme do clube
+                float swW = Mathf.Min(110 * S, r.width * 0.5f), swH = 6 * S;
+                Rect sw = new Rect(r.center.x - swW * 0.5f, r.yMax - swH - 4 * S, swW, swH);
+                KitDesign kit = role == "MANDANTE" ? club.casa : club.fora;
+                UiKit.RoundRect(new Rect(sw.x, sw.y, sw.width * 0.5f, sw.height), TeamBridge.ToColor(kit.principal), 3 * S);
+                UiKit.RoundRect(new Rect(sw.x + sw.width * 0.5f, sw.y, sw.width * 0.5f, sw.height), TeamBridge.ToColor(kit.secundaria), 3 * S);
+            }
+            else
+            {
+                UiKit.RoundRect(cr, UiKit.A(UiKit.NavyLight, 0.9f), crestSz * 0.25f);
+                UiKit.RoundBorder(cr, UiKit.Yellow, crestSz * 0.25f, 2 * S);
+                UiKit.Text(cr, "?", new GUIStyle(ui.Title) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                float ty = cr.yMax + 6 * S;
+                UiKit.Text(new Rect(r.x, ty, r.width, 28 * S), "SORTEADO", midH2, Color.white, 0f);
+                UiKit.Text(new Rect(r.x, ty + 26 * S, r.width, 22 * S), "Escolhido ao iniciar", midSmall, UiKit.TextDim, 0f);
+            }
+        }
+
+        /// <summary>Galeria visual com todos os 32 escudos dos clubes para visualização e seleção direta.</summary>
+        void DrawClubGallery(Rect area, float secH)
+        {
+            bool pickingOpponent = sel >= 0 && sel < items.Count && items[sel].label == "Adversário";
+            string hdr = pickingOpponent ? "GALERIA DE ESCUDOS  •  CLIQUE PARA ESCOLHER O ADVERSÁRIO" : "GALERIA DE ESCUDOS  •  CLIQUE PARA ESCOLHER SEU CLUBE";
+            UiKit.Text(new Rect(area.x + 4 * S, area.y, area.width, secH), hdr, ui.Tiny, UiKit.Cyan, 0f);
+
+            const int cols = 8, rows = 4;
+            float gx = area.x, gy = area.y + secH + 4 * S;
+            float gw = area.width, gh = Mathf.Max(120 * S, area.height - secH - 4 * S);
+            float gap = 6 * S;
+            float cellW = (gw - gap * (cols - 1)) / cols;
+            float cellH = (gh - gap * (rows - 1)) / rows;
+            var midTiny = new GUIStyle(ui.Tiny) { alignment = TextAnchor.MiddleCenter };
+
+            var clubs = TeamCatalog.Todos;
+            for (int i = 0; i < clubs.Count && i < cols * rows; i++)
+            {
+                var club = clubs[i];
+                int col = i % cols, row = i / cols;
+                Rect cell = new Rect(gx + col * (cellW + gap), gy + row * (cellH + gap), cellW, cellH);
+                bool isUser = GameSettings.ClubeUsuario == club.id;
+                bool isOpp = GameSettings.ClubeAdversario == club.id;
+
+                Color bg = isUser ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.55f)
+                         : (isOpp ? Color.Lerp(UiKit.NavyLight, UiKit.Red, 0.45f) : UiKit.A(UiKit.NavyLight, 0.78f));
+                UiKit.RoundRect(cell, bg, 12 * S);
+                if (isUser || isOpp)
+                    UiKit.RoundBorder(cell, isUser ? UiKit.Cyan : UiKit.Yellow, 12 * S, 2.5f * S);
+
+                float escSz = Mathf.Min(cellW - 14 * S, cellH * 0.56f);
+                Rect er = new Rect(cell.center.x - escSz * 0.5f, cell.y + 6 * S, escSz, escSz);
+                GUI.DrawTexture(er, KitFactory.Escudo(club.id), ScaleMode.ScaleToFit, true);
+
+                UiKit.Text(new Rect(cell.x, er.yMax + 2 * S, cell.width, 20 * S), club.sigla, midTiny, isUser ? UiKit.Cyan : (isOpp ? UiKit.Yellow : Color.white), 0f);
+                if (cell.yMax - (er.yMax + 20 * S) >= 14 * S)
+                {
+                    string tag = isUser ? "VOCÊ" : (isOpp ? "ADV" : new string('★', club.estrelas));
+                    UiKit.Text(new Rect(cell.x, cell.yMax - 18 * S, cell.width, 16 * S), tag, midTiny, isUser ? UiKit.Cyan : UiKit.Yellow, 0f);
+                }
+
+                if (ui.Hit(cell))
+                {
+                    if (pickingOpponent) GameSettings.ClubeAdversario = club.id;
+                    else GameSettings.ClubeUsuario = club.id;
+                }
             }
         }
 
@@ -1189,19 +1325,31 @@ namespace Craquez
             float rad = Mathf.Min(16 * S, r.height * 0.28f);
             UiKit.RoundRect(r, focus ? Color.Lerp(UiKit.NavyLight, UiKit.Blue, 0.45f) : UiKit.A(UiKit.NavyLight, it.tipo == Tipo.Info ? 0.55f : 0.9f), rad);
             if (focus) UiKit.RoundBorder(r, UiKit.Yellow, rad, 3 * S);
-            UiKit.Text(new Rect(r.x + 24 * S, r.y, r.width * 0.5f, r.height), it.label, ui.H2, it.tipo == Tipo.Info ? UiKit.TextDim : Color.white, 0f);
+            UiKit.Text(new Rect(r.x + 24 * S, r.y, r.width * 0.46f, r.height), it.label, ui.H2, it.tipo == Tipo.Info ? UiKit.TextDim : Color.white, 0f);
 
             float padY = Mathf.Clamp(r.height * 0.14f, 5 * S, 12 * S);
-            float vw = r.width * 0.46f, vh = Mathf.Max(28 * S, r.height - padY * 2f);
+            float vw = r.width * 0.50f, vh = Mathf.Max(28 * S, r.height - padY * 2f);
             Rect v = new Rect(r.xMax - vw - 14 * S, r.y + (r.height - vh) * 0.5f, vw, vh);
             switch (it.tipo)
             {
                 case Tipo.Lista:
-                    UiKit.RoundRect(v, UiKit.A(UiKit.Navy, 0.8f), vh * 0.5f);
-                    UiKit.Text(new Rect(v.x + 8 * S, v.y, 38 * S, v.height), "‹", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                    UiKit.Text(new Rect(v.xMax - 46 * S, v.y, 38 * S, v.height), "›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
-                    UiKit.Text(new Rect(v.x + 46 * S, v.y, v.width - 92 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
-                    break;
+                    {
+                        UiKit.RoundRect(v, UiKit.A(UiKit.Navy, 0.8f), vh * 0.5f);
+                        UiKit.Text(new Rect(v.x + 6 * S, v.y, 34 * S, v.height), "‹", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                        UiKit.Text(new Rect(v.xMax - 40 * S, v.y, 34 * S, v.height), "›", new GUIStyle(ui.H1) { alignment = TextAnchor.MiddleCenter }, UiKit.Yellow, 0f);
+                        int rowClubId = it.label == "Seu clube" ? GameSettings.ClubeUsuario : (it.label == "Adversário" ? GameSettings.ClubeAdversario : 0);
+                        if (rowClubId > 0)
+                        {
+                            float bSz = Mathf.Max(20 * S, v.height - 8 * S);
+                            GUI.DrawTexture(new Rect(v.x + 40 * S, v.y + (v.height - bSz) * 0.5f, bSz, bSz), KitFactory.Escudo(rowClubId), ScaleMode.ScaleToFit, true);
+                            UiKit.Text(new Rect(v.x + 44 * S + bSz, v.y, v.width - 84 * S - bSz, v.height), it.value(), ui.Pill, Color.white, 0f);
+                        }
+                        else
+                        {
+                            UiKit.Text(new Rect(v.x + 40 * S, v.y, v.width - 80 * S, v.height), it.value(), ui.Pill, Color.white, 0f);
+                        }
+                        break;
+                    }
                 case Tipo.Volume:
                     {
                         float vol = GameSettings.Volume;

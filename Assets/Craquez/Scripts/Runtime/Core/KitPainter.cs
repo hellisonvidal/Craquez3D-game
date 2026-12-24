@@ -9,7 +9,7 @@ namespace Craquez
     public static class KitPainter
     {
         // posição do escudo no peito (lado do coração), em unidades do referencial do modelo
-        public const float EscudoX = 0.095f, EscudoZ = -0.165f, EscudoMeio = 0.075f;
+        public const float EscudoX = 0.095f, EscudoZ = -0.165f, EscudoMeio = 0.082f;
 
         /// <summary>Kit liso de goleiro a partir de uma cor (calção mais escuro, gola e punhos levemente mais escuros).</summary>
         public static KitDesign DesenhoGoleiro(Rgb cor)

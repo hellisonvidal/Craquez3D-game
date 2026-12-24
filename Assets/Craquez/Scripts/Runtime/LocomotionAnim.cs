@@ -88,6 +88,15 @@ namespace Craquez
             {
                 float ux = lat / s;
                 float uy = fwd / s;
+                // Em corrida/sprint para a frente fazendo curva, o atleta corre de frente inclinando o tronco (não agacha de lado):
+                // projeta gradualmente no eixo frontal para preservar 100% da amplitude da passada de Correr/Disparada.
+                if (uy > 0.30f && s > 2.8f)
+                {
+                    float fwdRunBias = Mathf.InverseLerp(2.8f, 4.2f, s) * Mathf.InverseLerp(0.30f, 0.62f, uy);
+                    ux = Mathf.Lerp(ux, 0f, fwdRunBias);
+                    float nrm = Mathf.Sqrt(ux * ux + uy * uy);
+                    if (nrm > 1e-4f) { ux /= nrm; uy /= nrm; }
+                }
                 float absAngle = Mathf.Atan2(Mathf.Abs(ux), uy);
                 float walkF = Mathf.Max(0.5f, walkFwdSpeed);
                 float topF = Mathf.Max(walkF, topFwdSpeed);

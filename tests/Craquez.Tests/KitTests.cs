@@ -41,6 +41,17 @@ namespace Craquez.Tests
         }
 
         [Fact]
+        public void TodosOs32EscudosGeramImagensValidas()
+        {
+            foreach (var club in TeamCatalog.Todos)
+            {
+                var img = CrestPainter.Pintar(club.escudo, 48);
+                Assert.Equal(48 * 48 * 4, img.pixels.Length);
+                Assert.Contains(img.pixels.Where((v, i) => i % 4 == 3), v => v == 255);
+            }
+        }
+
+        [Fact]
         public void KitMask_LeGzip()
         {
             var bruto = new byte[8 + 16];

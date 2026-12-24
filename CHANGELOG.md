@@ -2,6 +2,12 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.27.0] — 2026-12-24
+- **Alinhamento de chutes e fim de deslizamentos em ações:** o atleta agora gira rapidamente e planta o pé de apoio atrás da bola na direção exata do chute/passe antes do contato, retoma a corrida imediatamente após o follow-through sem arrastar a pose parada, não interrompe corridas rápidas com o clipe parado `Dominio` e mantém passada frontal completa nas curvas em velocidade.
+- **Goleiros 100% Mixamo e caminhar corrigido:** todas as 19 animações Mixamo dos goleiros estão ativas (removidos os clipes sintéticos rígidos de tiro de meta e pegar bola); postura base transita entre `GK_Espera` (ereto, braços naturais) e `GK_Pronto` (alerta), encadeamento `GK_Caido` → `GK_Levantar`, gestos `GK_Orientar` e `GK_Frustracao` sem deslizar, caminhada natural com a bola nas mãos até a entrada da área e passadas reais no tiro de meta.
+- **Escudos nos clubes e nas telas de seleção:** escudos com moldura dupla e relevo aplicados tanto nos uniformes de linha quanto nos de goleiro, miniatura nos seletores, vitrine Mandante × Visitante com escudos em alta definição, galeria clicável com os 32 escudos na tela de Escolha dos Times, escudos no cabeçalho de Configurações da Partida e nos confrontos da Copa.
+- **Tempestade e retenção da bola nas poças:** poças distribuídas simetricamente pelos dois lados e meio-campo, Tempestade intensificada (34 poças maiores, gramado já encharcado, mais relâmpagos e rastro de água) e arrasto hidrodinâmico forte que amortece quiques, pesa na condução e faz passes rasteiros e bolas rolando pararem dentro das poças.
+
 ## [1.26.0] — 2026-12-23
 - **Locomoção direcional 2D Mixamo (jogadores e arbitragem):** adicionadas animações Mixamo de deslocamento lateral (`DeslocarEsq` / `DeslocarDir`) e recuo de costas (`Recuar`) aos controladores de jogadores de linha e árbitros/assistentes, eliminando o deslizamento lateral/de costas ao cercar (`L2`), marcar ou acompanhar o lance de frente para a bola.
 - **Sincronia exata pé-gramado sem diluição com pose parada:** a calibração agora garante `limiar = velocidadeRealDaPassada * timeScale` em todos os clipes (corrigindo clipes exportados a 24 fps como `Trote` e `Disparada`) e o novo `LocomotionAnim.Drive2D` mantém a passada completa em velocidades baixas escalando o ritmo proporcionalmente para jogadores, árbitros e goleiros.

@@ -75,10 +75,23 @@ namespace Craquez
             {
                 attempts++;
                 Vector2 c;
-                if (rng.NextDouble() < 0.7)
-                    c = new Vector2(L(14f, 51f), L(-24f, 24f));
+                double zone = rng.NextDouble();
+                if (zone < 0.36)
+                {
+                    // grandes áreas e intermediárias dos dois lados do campo (simétrico em -X e +X)
+                    float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+                    c = new Vector2(side * L(16f, 49f), L(-23f, 23f));
+                }
+                else if (zone < 0.68)
+                {
+                    // faixa central e círculo de meio-campo (onde passam muitas bolas rasteiras)
+                    c = new Vector2(L(-18f, 18f), L(-25f, 25f));
+                }
                 else
-                    c = new Vector2(L(-50f, 50f), L(-32f, 32f));
+                {
+                    // todo o gramado, incluindo corredores laterais
+                    c = new Vector2(L(-50f, 50f), L(-31f, 31f));
+                }
                 float radius = L(rMin, rMax) * sizeScale;
                 if (rng.NextDouble() < 0.15) radius *= 1.6f;
                 bool ok = true;

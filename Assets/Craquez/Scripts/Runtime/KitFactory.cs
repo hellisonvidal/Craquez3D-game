@@ -61,7 +61,7 @@ namespace Craquez
                 if (m == null) return baseTex;
                 var px = Ler(baseTex, m.largura, m.altura);
                 if (px == null || px.Length < m.largura * m.altura * 4) return baseTex;
-                var esc = goleiro ? null : CrestPainter.Pintar(TeamCatalog.Obter(clubId).escudo, 256);
+                var esc = CrestPainter.Pintar(TeamCatalog.Obter(clubId).escudo, 256);
                 KitPainter.Pintar(px, m.largura, m.altura, true, m, kit, esc);
                 t = new Texture2D(m.largura, m.altura, TextureFormat.RGBA32, true, false);
                 t.name = "Kit_" + key;
@@ -80,14 +80,14 @@ namespace Craquez
             }
         }
 
-        /// <summary>Escudo do clube (para placar e menus).</summary>
+        /// <summary>Escudo do clube em alta definição (para placar, vitrine de confronto e tela de seleção).</summary>
         public static Texture2D Escudo(int clubId)
         {
             Texture2D t;
             if (escudos.TryGetValue(clubId, out t) && t != null) return t;
             try
             {
-                var img = CrestPainter.Pintar(TeamCatalog.Obter(clubId).escudo, 128);
+                var img = CrestPainter.Pintar(TeamCatalog.Obter(clubId).escudo, 256);
                 t = new Texture2D(img.largura, img.altura, TextureFormat.RGBA32, false, false);
                 // Core grava a linha 0 no topo; a Unity espera a linha 0 embaixo
                 var dst = new byte[img.pixels.Length];
@@ -95,6 +95,7 @@ namespace Craquez
                 for (int y = 0; y < img.altura; y++)
                     System.Buffer.BlockCopy(img.pixels, (img.altura - 1 - y) * row, dst, y * row, row);
                 t.SetPixelData(dst, 0);
+                t.filterMode = FilterMode.Bilinear;
                 t.Apply(false, true);
                 t.wrapMode = TextureWrapMode.Clamp;
                 escudos[clubId] = t;

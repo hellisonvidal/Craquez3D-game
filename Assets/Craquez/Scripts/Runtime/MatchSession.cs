@@ -2368,6 +2368,11 @@ namespace Craquez
                 var opp = OpponentOf(team);
                 if (opp.goleiro != null) opp.goleiro.ResetTo(opp.OwnGoal + opp.Forward * 0.2f);
             }
+            else if (tipo == TipoReinicio.Escanteio || (tipo == TipoReinicio.Falta && ShotQuality(spot, team) > 0.04f))
+            {
+                var opp = OpponentOf(team);
+                if (opp.goleiro != null) opp.goleiro.PlayGesture("GK_Orientar");
+            }
             if (taker != null && taker.pc != null)
             {
                 Vector3 firstTarget = retrieveBall ? looseSpot : TakerStand(Restart);

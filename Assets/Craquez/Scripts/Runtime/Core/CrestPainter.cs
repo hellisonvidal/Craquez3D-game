@@ -37,8 +37,20 @@ namespace Craquez
             cor = d.borda; alfa = 0f;
             if (!Dentro(d.forma, u, v)) return;
             alfa = 1f;
-            if (!Dentro(d.forma, u * 1.14f, v * 1.14f)) { cor = d.borda; return; }   // moldura
-            float iu = u * 1.14f, iv = v * 1.14f;
+            // Moldura externa + friso interno de contraste para dar acabamento de emblema esportivo
+            if (!Dentro(d.forma, u * 1.11f, v * 1.11f))
+            {
+                float bevel = 1f + (-u * 0.14f + v * 0.16f);
+                cor = Escalar(d.borda, bevel);
+                return;
+            }
+            if (!Dentro(d.forma, u * 1.16f, v * 1.16f))
+            {
+                cor = Escalar(d.borda, 0.58f);
+                return;
+            }
+
+            float iu = u * 1.16f, iv = v * 1.16f;
             bool segunda = false;
             switch (d.padrao)
             {
@@ -48,7 +60,28 @@ namespace Craquez
                 case PadraoEscudo.Cruzado: segunda = Math.Abs(iu) < 0.17f || Math.Abs(iv - 0.05f) < 0.17f; break;
             }
             cor = segunda ? d.fundo2 : d.fundo;
-            if (Simbolo(d.simbolo, iu, iv - 0.02f)) cor = d.simboloCor;
+
+            float sy = iv - 0.02f;
+            if (Simbolo(d.simbolo, iu, sy))
+            {
+                cor = d.simboloCor;
+            }
+            else if (Simbolo(d.simbolo, iu * 0.92f, sy * 0.92f))
+            {
+                // Sombra/contorno sutil ao redor do símbolo central para legibilidade sobre qualquer padrão
+                cor = Escalar(cor, 0.62f);
+            }
+
+            // Relevo suave (brilho diagonal superior-esquerdo e sombra na ponta inferior)
+            float luz = 1f + (-u * 0.10f + v * 0.12f);
+            float brilhoFaixa = (u + v > 0.15f && u + v < 0.45f) ? 0.06f : 0f;
+            cor = Escalar(cor, luz + brilhoFaixa);
+        }
+
+        static Rgb Escalar(Rgb c, float k)
+        {
+            float r = c.r * k, g = c.g * k, b = c.b * k;
+            return new Rgb(r < 0f ? 0f : (r > 1f ? 1f : r), g < 0f ? 0f : (g > 1f ? 1f : g), b < 0f ? 0f : (b > 1f ? 1f : b));
         }
 
         static bool Dentro(FormaEscudo f, float u, float v)

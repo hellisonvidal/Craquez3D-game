@@ -69,15 +69,15 @@ namespace Craquez
                 default:
                     return new Perfil
                     {
-                        sunIntensity = 0.65f, sunColor = new Color(0.72f, 0.78f, 0.92f), sunPitch = 62f, shadowStrength = 0.3f,
-                        ambientSky = new Color(0.46f, 0.51f, 0.62f), ambientEquator = new Color(0.36f, 0.39f, 0.45f), ambientGround = new Color(0.17f, 0.18f, 0.19f),
-                        fogDensity = 0.0075f, fogColor = new Color(0.38f, 0.42f, 0.49f),
-                        skyTint = new Color(0.3f, 0.34f, 0.42f), skyExposure = 0.7f, atmosphere = 0.75f, skyGround = new Color(0.22f, 0.23f, 0.26f),
-                        clouds = 1f, rainRate = 9500f, rainSpeed = 19f,
-                        windBase = 10.5f, windGust = 6.5f, rollDecel = 0.95f, bounce = 0.45f,
-                        puddles = 26, soakedAreas = 18, puddleDepth = 1f, puddleSize = 1.35f, rippleSpeed = 0.14f, ripplesPerSecond = 190f, wetness = 1f,
-                        lightning = true, floodlights = 1.6f, rainVolume = 1f, windVolume = 0.7f,
-                        gkReaction = 0.08f, gkFumble = 0.25f, gkCatchSpeed = 15f, playerGrip = 0.72f, postProcess = "PP_Tempestade"
+                        sunIntensity = 0.48f, sunColor = new Color(0.68f, 0.75f, 0.90f), sunPitch = 62f, shadowStrength = 0.26f,
+                        ambientSky = new Color(0.42f, 0.47f, 0.58f), ambientEquator = new Color(0.33f, 0.36f, 0.43f), ambientGround = new Color(0.15f, 0.16f, 0.18f),
+                        fogDensity = 0.0088f, fogColor = new Color(0.34f, 0.38f, 0.46f),
+                        skyTint = new Color(0.26f, 0.30f, 0.39f), skyExposure = 0.62f, atmosphere = 0.78f, skyGround = new Color(0.20f, 0.21f, 0.25f),
+                        clouds = 1f, rainRate = 12000f, rainSpeed = 21f,
+                        windBase = 12.0f, windGust = 8.0f, rollDecel = 1.05f, bounce = 0.40f,
+                        puddles = 34, soakedAreas = 22, puddleDepth = 1f, puddleSize = 1.48f, rippleSpeed = 0.16f, ripplesPerSecond = 240f, wetness = 1f,
+                        lightning = true, floodlights = 1.85f, rainVolume = 1f, windVolume = 0.78f,
+                        gkReaction = 0.08f, gkFumble = 0.26f, gkCatchSpeed = 15f, playerGrip = 0.70f, postProcess = "PP_Tempestade"
                     };
             }
         }
@@ -223,11 +223,11 @@ namespace Craquez
             // refletores: o URP usa queda física (1/d²); a ~70 m do campo precisamos de intensidade alta
             foreach (var l in floods) { l.enabled = p.floodlights > 0f; l.intensity = p.floodlights * 1800f; }
 
-            // começa parcialmente molhado e vai encharcando com a chuva (jogo de verdade: o campo piora com o tempo)
-            wetLevel = p.rainRate > 0f ? 0.55f : 1f;
+            // começa já bem encharcado na Tempestade e vai molhando na chuva comum
+            wetLevel = c == Clima.Tempestade ? 0.92f : (p.rainRate > 0f ? 0.60f : 1f);
             wetApplied = -1f;
             ApplyWetness();
-            var me = mist.emission; me.rateOverTime = c == Clima.Tempestade ? 26f * GameSettings.Particulas : (c == Clima.Chuva ? 7f * GameSettings.Particulas : 0f);
+            var me = mist.emission; me.rateOverTime = c == Clima.Tempestade ? 34f * GameSettings.Particulas : (c == Clima.Chuva ? 8f * GameSettings.Particulas : 0f);
             if (c != Clima.Sol) { if (!mist.isPlaying) mist.Play(); } else mist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             lensDrops.Clear();
 
@@ -332,7 +332,7 @@ namespace Craquez
                 var em2 = groundSplash.emission; em2.rateOverTime = P.rainRate * 0.12f * rainIntensity * GameSettings.Particulas;
                 var rm = rain.main; rm.startSpeed = P.rainSpeed * Mathf.Lerp(0.95f, 1.15f, gust);
                 // o campo encharca aos poucos (cerca de 3 minutos de chuva forte até o máximo)
-                wetLevel = Mathf.MoveTowards(wetLevel, 1f, Time.deltaTime * rainIntensity / (Current == Clima.Tempestade ? 120f : 200f));
+                wetLevel = Mathf.MoveTowards(wetLevel, 1f, Time.deltaTime * rainIntensity / (Current == Clima.Tempestade ? 60f : 200f));
                 ApplyWetness();
                 if (followCamera != null)
                 {
@@ -376,8 +376,8 @@ namespace Craquez
         {
             while (true)
             {
-                yield return new WaitForSeconds(UnityEngine.Random.Range(5f, 13f));
-                float power = UnityEngine.Random.Range(0.5f, 1f);
+                yield return new WaitForSeconds(UnityEngine.Random.Range(4.0f, 9.5f));
+                float power = UnityEngine.Random.Range(0.55f, 1f);
                 float yaw = UnityEngine.Random.Range(0f, 360f);
                 flash.transform.rotation = Quaternion.Euler(UnityEngine.Random.Range(35f, 75f), yaw, 0f);
                 ShowBolt(yaw, power);
@@ -385,9 +385,9 @@ namespace Craquez
                 int pulses = UnityEngine.Random.Range(2, 4);
                 for (int i = 0; i < pulses; i++)
                 {
-                    float peak = power * UnityEngine.Random.Range(2.2f, 4f);
+                    float peak = power * UnityEngine.Random.Range(2.4f, 4.4f);
                     flash.intensity = peak;
-                    if (sky != null) sky.SetFloat("_Exposure", baseSkyExposure + peak * 0.9f);
+                    if (sky != null) sky.SetFloat("_Exposure", baseSkyExposure + peak * 0.95f);
                     RenderSettings.ambientSkyColor = P.ambientSky * (1f + peak);
                     yield return new WaitForSeconds(UnityEngine.Random.Range(0.04f, 0.09f));
                     flash.intensity = peak * 0.15f;
@@ -400,9 +400,9 @@ namespace Craquez
                 RenderSettings.ambientSkyColor = P.ambientSky;
 
                 // trovão chega depois (distância / velocidade do som)
-                float distance = UnityEngine.Random.Range(300f, 2500f);
+                float distance = UnityEngine.Random.Range(250f, 2100f);
                 yield return new WaitForSeconds(distance / 343f);
-                float vol = Mathf.Lerp(1f, 0.45f, (distance - 300f) / 2200f) * power;
+                float vol = Mathf.Lerp(1f, 0.48f, (distance - 250f) / 1850f) * power;
                 if (ProceduralAudio.Instance != null) ProceduralAudio.Instance.Thunder(vol, UnityEngine.Random.Range(0.8f, 1.05f));
                 if (OnLightning != null) OnLightning(vol);
             }
@@ -410,7 +410,7 @@ namespace Craquez
 
         // ------------------------------------------------------------ efeitos da chuva no jogo
 
-        /// <summary>A bola rolando ou quicando no gramado molhado levanta um rastro de água.</summary>
+        /// <summary>A bola rolando ou quicando no gramado molhado (especialmente nas poças) levanta um rastro de água.</summary>
         void UpdateBallSpray()
         {
             var b = BallPhysics.Instance;
@@ -418,20 +418,23 @@ namespace Craquez
             Vector3 v = b.Velocity;
             Vector3 p = b.transform.position;
             float sp = new Vector2(v.x, v.z).magnitude;
-            if (p.y > Arena.BallRadius + 0.06f || sp < 3.5f) return;
+            bool inPuddle = b.InPuddle;
+            float minSp = inPuddle ? 0.85f : 3.2f;
+            if (p.y > Arena.BallRadius + 0.07f || sp < minSp) return;
             ballSprayTimer -= Time.deltaTime;
             if (ballSprayTimer > 0f) return;
-            ballSprayTimer = Mathf.Lerp(0.09f, 0.03f, Mathf.Clamp01(sp / 25f));
+            ballSprayTimer = Mathf.Lerp(inPuddle ? 0.06f : 0.09f, 0.025f, Mathf.Clamp01(sp / 22f));
             var ep = new ParticleSystem.EmitParams();
             Vector3 back = -new Vector3(v.x, 0f, v.z).normalized;
-            int n = Mathf.RoundToInt(Mathf.Lerp(2f, 7f, Mathf.Clamp01(sp / 22f)) * Wetness);
+            int n = Mathf.RoundToInt(Mathf.Lerp(inPuddle ? 5f : 2f, inPuddle ? 15f : 7f, Mathf.Clamp01(sp / 20f)) * Wetness);
+            float spread = inPuddle ? 1.55f : 0.8f;
             for (int i = 0; i < n; i++)
             {
                 Vector2 r = UnityEngine.Random.insideUnitCircle;
                 ep.position = new Vector3(p.x, 0.04f, p.z) + back * 0.1f;
-                ep.velocity = back * UnityEngine.Random.Range(0.5f, 1.6f) + new Vector3(r.x * 0.8f, UnityEngine.Random.Range(0.8f, 2.2f) * Mathf.Clamp01(sp / 15f), r.y * 0.8f);
-                ep.startSize = UnityEngine.Random.Range(0.02f, 0.045f);
-                ep.startLifetime = UnityEngine.Random.Range(0.25f, 0.5f);
+                ep.velocity = back * UnityEngine.Random.Range(0.6f, 2.0f) + new Vector3(r.x * spread, UnityEngine.Random.Range(0.9f, inPuddle ? 3.1f : 2.2f) * Mathf.Clamp01(sp / 12f + 0.25f), r.y * spread);
+                ep.startSize = UnityEngine.Random.Range(0.022f, inPuddle ? 0.06f : 0.045f);
+                ep.startLifetime = UnityEngine.Random.Range(0.28f, 0.58f);
                 droplets.Emit(ep, 1);
             }
         }

@@ -367,24 +367,31 @@ namespace Craquez
                 grip *= Mathf.Lerp(1f, 0.88f, surfDepth);
             }
 
+            Vector3 kickDirNow = (Charging || kickPending || kicking) ? DesiredKickDirection() : transform.forward;
             Vector3 target;
             if (Time.time < staggerUntil) target = Vector3.zero;
             else if (kickPending)
             {
-                // Na preparação do chute em corrida, mantém o embalo até a bola (evita furar bolas quicando/adiantadas)
-                Vector3 carry = velocity * 0.58f;
+                // Posiciona o pé de apoio atrás da bola alinhado com a direção real do chute/passe (sem deslizar para longe)
                 if (ball != null)
                 {
-                    Vector3 toB = ball.Body.position - (transform.position + transform.forward * 0.38f);
-                    toB.y = 0f;
-                    if (toB.magnitude < 1.9f) carry += Vector3.ClampMagnitude(toB * 3.8f, 3.2f);
+                    float bodySc = Mathf.Max(0.8f, transform.lossyScale.y);
+                    float fwdDist = (passPending ? 0.38f : 0.44f) * bodySc;
+                    Vector3 kickRight = Vector3.Cross(Vector3.up, kickDirNow);
+                    Vector3 bpFlat = new Vector3(ball.Body.position.x, 0f, ball.Body.position.z);
+                    Vector3 plantPos = bpFlat - kickDirNow * fwdDist - kickRight * (0.08f * bodySc);
+                    Vector3 toPlant = plantPos - transform.position;
+                    toPlant.y = 0f;
+                    target = (toPlant.magnitude > 0.05f && toPlant.magnitude < 2.2f)
+                        ? Vector3.ClampMagnitude(toPlant * 9.5f, Mathf.Min(max * 0.65f, 3.6f))
+                        : Vector3.zero;
                 }
-                target = Vector3.ClampMagnitude(carry, max * 0.75f);
+                else target = Vector3.zero;
             }
             else if (kicking) target = Vector3.zero;
             else target = wish * max;
 
-            if (Charging) target *= 0.68f;
+            if (Charging) target *= 0.62f;
             if (Sliding)
             {
                 // carrinho: o corpo desliza na grama (mais longe com o gramado molhado) e freia sozinho
@@ -407,7 +414,12 @@ namespace Craquez
             float topSpeed = Mathf.Max(0.5f, sprintSpeed * speedScale);
             float accelCurve = Mathf.Lerp(1.12f, 0.32f, Mathf.Clamp01(currentSpeed / topSpeed));
             float accelRate = (isBraking ? deceleration : acceleration * accelScale * accelCurve) * grip;
-            if (jockey)
+            if (kickPending || kicking)
+            {
+                // Finca o pé de apoio no gramado durante a batida para eliminar deslizamento com a perna parada
+                accelRate = Mathf.Max(accelRate, deceleration * 1.95f * grip);
+            }
+            else if (jockey)
             {
                 // Aceleração mais responsiva no jockey, escalada pela intensidade
                 accelRate *= Mathf.Lerp(1.15f, 1.4f, jockeyIntensity);
@@ -419,7 +431,7 @@ namespace Craquez
                 if (turnDot < 0.15f)
                 {
                     // Corte brusco / pivô usa taxa de frenagem reforçada para eliminar "patinação no gelo"
-                    accelRate = deceleration * 1.22f * grip;
+                    accelRate = Mathf.Max(accelRate, deceleration * 1.35f * grip);
                 }
             }
             UpdatePendingCut();
@@ -428,6 +440,19 @@ namespace Craquez
                 velocity = Vector3.MoveTowards(velocity, target, accelRate * dt);
                 if (target.sqrMagnitude < 1e-4f && velocity.sqrMagnitude < 0.0064f)
                     velocity = Vector3.zero;
+            }
+
+            // Assim que termina o travamento pós-chute/domínio e o atleta volta a correr, interrompe a pose final parada para não deslizar
+            if (anim != null && !kickPending && !kicking && !Incapacitated && !Sliding && wish.sqrMagnitude > 0.08f && !anim.IsInTransition(0))
+            {
+                var curSt = anim.GetCurrentAnimatorStateInfo(0);
+                if (!curSt.IsName("Locomocao") && curSt.normalizedTime > 0.48f &&
+                    (curSt.IsName("ChuteForte") || curSt.IsName("ChuteColocado") || curSt.IsName("ChuteRasteiro") ||
+                     curSt.IsName("Cavadinha") || curSt.IsName("Cabeceio") || curSt.IsName("Voleio") ||
+                     curSt.IsName("Dominio") || curSt.IsName("Drible")))
+                {
+                    anim.CrossFadeInFixedTime("Locomocao", 0.12f);
+                }
             }
 
             Vector3 p = transform.position + velocity * dt;
@@ -441,11 +466,14 @@ namespace Craquez
 
             transform.position = p;
 
-            // --- Turn Rate Dinâmico: 560°/s em baixa velocidade/proteção de bola; 310°/s durante Sprint
-            // Jockey: taxa de rotação muito alta para acompanhar o atacante (até 720°/s)
+            // --- Turn Rate Dinâmico: pivô rápido (1080°/s) na preparação do chute/passe para nunca chutar fora da direção da bola
             float speedRatio = Mathf.Clamp01(velocity.magnitude / Mathf.Max(0.1f, sprintSpeed));
             float dynamicTurnRate;
-            if (jockey)
+            if (kickPending || Charging)
+            {
+                dynamicTurnRate = kickPending ? 1080f : 760f;
+            }
+            else if (jockey)
             {
                 dynamicTurnRate = Mathf.Lerp(lowSpeedTurnRate, 720f, jockeyIntensity) * Mathf.Lerp(0.85f, 1f, grip);
             }
@@ -456,22 +484,19 @@ namespace Craquez
 
             Quaternion prevRot = transform.rotation;
             Vector3 face = velocity.sqrMagnitude > 0.04f ? velocity : (wish.sqrMagnitude > 0.04f ? wish : transform.forward);
-            if (jockey && ball != null && velocity.sqrMagnitude < 16f && !kicking && !Charging)
+            if (jockey && ball != null && velocity.sqrMagnitude < 16f && !kicking && !Charging && !kickPending)
             {
                 Vector3 tb = ball.transform.position - transform.position; tb.y = 0f;
                 if (tb.sqrMagnitude > 0.04f) face = tb;
             }
-            else if (aiControlled && aiFace && velocity.sqrMagnitude < 5.5f && !kicking && !Charging)
+            else if (aiControlled && aiFace && velocity.sqrMagnitude < 5.5f && !kicking && !Charging && !kickPending)
             {
                 Vector3 tf = aiFacePoint - transform.position; tf.y = 0f;
                 if (tf.sqrMagnitude > 0.04f) face = tf;
             }
-            if ((Charging || kicking) && ball != null)
+            if ((Charging || kickPending || kicking) && ball != null)
             {
-                Vector3 toBall = ball.transform.position - transform.position; toBall.y = 0f;
-                Vector3 aimAt = passPending ? passTarget : GoalTarget;
-                Vector3 toGoal = aimAt - transform.position; toGoal.y = 0f;
-                face = toBall.magnitude < 2.5f ? Vector3.Lerp(toBall.normalized, toGoal.normalized, 0.5f) : toGoal;
+                face = kickDirNow;
             }
             if (Sliding) face = slideDir;
             if (fallen) face = transform.forward;
@@ -485,7 +510,7 @@ namespace Craquez
             // Inclinação procedural do corpo nas curvas e acelerações + projeção dinâmica do BallControlPoint
             if (sockets != null)
             {
-                bool freeLoco = !kicking && !Incapacitated && !Sliding;
+                bool freeLoco = !kicking && !kickPending && !Incapacitated && !Sliding;
                 sockets.lockHipsHorizontalInPlace = freeLoco;
                 if (freeLoco)
                 {
@@ -698,10 +723,55 @@ namespace Craquez
             return d.magnitude < 1.5f;
         }
 
+        /// <summary>Direção horizontal real para onde o passe ou chute enviará a bola a partir da posição dela.</summary>
+        Vector3 DesiredKickDirection()
+        {
+            Vector3 origin = ball != null
+                ? new Vector3(ball.transform.position.x, 0f, ball.transform.position.z)
+                : new Vector3(transform.position.x, 0f, transform.position.z);
+            if (passPending)
+            {
+                Vector3 d = new Vector3(passTarget.x - origin.x, 0f, passTarget.z - origin.z);
+                if (d.sqrMagnitude > 1e-3f) return d.normalized;
+            }
+            else
+            {
+                Vector3 camF = Vector3.forward, camR = Vector3.right;
+                if (cameraTransform != null)
+                {
+                    camF = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+                    camR = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
+                }
+                Vector3 aimW = aiControlled ? kickAimWorld : (kickPending ? (camF * kickAim.y + camR * kickAim.x) : wishWorld);
+                aimW.y = 0f;
+                float dirX = attackDir >= 0f ? 1f : -1f;
+                float goalX = dirX * (Arena.HalfLength + 0.25f);
+                bool towardGoal = (goalX - origin.x) * dirX > 1.5f &&
+                                  (aimW.sqrMagnitude < 0.06f ? (transform.forward.x * dirX > -0.25f) : (aimW.normalized.x * dirX > -0.25f));
+                if (towardGoal)
+                {
+                    float tz = 0f;
+                    if (aiControlled && !float.IsNaN(aiShotTargetZ)) tz = Mathf.Clamp(aiShotTargetZ, -Arena.GoalHalfWidth, Arena.GoalHalfWidth);
+                    else if (aimW.sqrMagnitude > 0.06f) tz = Mathf.Clamp(aimW.normalized.z * 1.35f, -1f, 1f) * (Arena.GoalHalfWidth - 0.45f);
+                    Vector3 toGoal = new Vector3(goalX - origin.x, 0f, tz - origin.z);
+                    if (toGoal.sqrMagnitude > 1e-3f) return toGoal.normalized;
+                }
+                if (aimW.sqrMagnitude > 0.04f) return aimW.normalized;
+            }
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            return fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.right * (attackDir >= 0f ? 1f : -1f);
+        }
+
         void BeginKick()
         {
             kickPending = true;
             kickStartedAt = Time.time;
+
+            // Pivô inicial imediato em direção ao alvo da batida para não armar o chute de costas ou de lado para a bola
+            Vector3 kDir = DesiredKickDirection();
+            if (kDir.sqrMagnitude > 1e-4f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(kDir), 70f);
 
             if (passPending)
             {
@@ -713,7 +783,7 @@ namespace Craquez
                 // a bola só sai quando o pé encosta: o contato é decidido pela animação; este é apenas o limite de segurança
                 float passContact = passLofted ? 0.50f : 0.42f;
                 kickFallbackContactAt = Time.time + passContact;
-                lockMoveUntil = Time.time + passContact + 0.16f;
+                lockMoveUntil = Time.time + passContact + 0.14f;
                 return;
             }
 
@@ -729,12 +799,12 @@ namespace Craquez
 
             float fallback = kickType == TipoChute.Colocado ? 0.62f : (kickType == TipoChute.Cavadinha ? 0.55f : 0.52f);
             kickFallbackContactAt = Time.time + fallback;
-            lockMoveUntil = Time.time + fallback + 0.22f;
+            lockMoveUntil = Time.time + fallback + 0.18f;
         }
 
         /// <summary>
-        /// Avalia se a animação de chute/passe entrou na janela de impacto E o pé já avançou à frente do corpo,
-        /// garantindo que a bola só saia quando o pé visualmente encosta nela.
+        /// Avalia se a animação de chute/passe entrou na janela de impacto, o corpo já girou para a direção da batida
+        /// E o pé avançou à frente do tronco, garantindo que a bola só saia quando o pé visualmente encosta nela na direção certa.
         /// </summary>
         void CheckKickWindowContact()
         {
@@ -768,8 +838,14 @@ namespace Craquez
                 footForward = Mathf.Max(fR, fL) > thr;
             }
 
-            if ((inImpactWindow && footForward) || Time.time >= kickFallbackContactAt + (passPending ? 0.04f : 0.08f))
+            Vector3 kDir = DesiredKickDirection();
+            bool bodyAligned = Vector3.Dot(transform.forward, kDir) >= 0.82f;
+            bool timedOut = Time.time >= kickFallbackContactAt + (passPending ? 0.04f : 0.08f);
+
+            if ((inImpactWindow && footForward && bodyAligned) || timedOut)
             {
+                if (!bodyAligned && kDir.sqrMagnitude > 1e-4f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(kDir), 95f);
                 DoContact();
             }
         }
@@ -778,6 +854,8 @@ namespace Craquez
         {
             kickPending = false;
             Charge = 0f;
+            bool wasPass = passPending;
+            lockMoveUntil = Time.time + (wasPass ? 0.12f : 0.18f);
             if (ball == null || ball.IsHeld || !ballAuthority) { passPending = false; return; }
 
             Vector3 bp = ball.Body.position;
@@ -791,13 +869,16 @@ namespace Craquez
 
             // Valida se a bola está dentro do alcance do pé (Foot_R / Foot_L) ou do ponto de batida (ou cabeça/voleio no ar)
             float maxBallY = (activeKickState == "Cabeceio" || activeKickState == "Voleio") ? 2.35f : 0.95f;
-            if (effectiveOff > kickFootReach || bp.y > maxBallY) return;
+            if (effectiveOff > kickFootReach + 0.15f || bp.y > maxBallY) { passPending = false; return; }
 
             Vector3 spin;
             ballVelAtContact = ball.Velocity;
             // Aplica vetor de impulso determinístico (Direção + Força + Elevação + Efeito Magnus),
-            // ignorando o ângulo torto da malha 3D do pé
+            // alinhando o tronco à trajetória real da bola para que o pé acompanhe o chute
             Vector3 v = passPending ? ComputePass(bp, effectiveOff, out spin) : ComputeShot(kickType, kickPower, kickAim, effectiveOff, out spin);
+            Vector3 flatOut = new Vector3(v.x, 0f, v.z);
+            if (flatOut.sqrMagnitude > 0.25f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flatOut.normalized), 55f);
             passPending = false;
             aiShotTargetZ = float.NaN;
             GameSettings.Vibrar();
@@ -986,15 +1067,17 @@ namespace Craquez
             bool recentlyKicked = now - ball.LastKickTime < 0.24f;
             bool controlled = InputEnabled || aiControlled;
 
-            // Preparando chute ou passe: acomoda suavemente a bola no ponto de batida à frente do pé de apoio
+            // Preparando chute ou passe: acomoda a bola exatamente à frente da perna de batida na direção do chute
             if (kickPending && bp.y < 0.95f && distFromRoot < 2.2f)
             {
                 HasPossession = true;
                 float fwdDist = passPending ? 0.36f : 0.42f;
-                Vector3 strikeSpot = pos + transform.forward * (fwdDist * Mathf.Max(0.8f, transform.lossyScale.y)) + transform.right * 0.07f;
-                Vector3 desired = velocity * 0.55f + (strikeSpot - bp) * (passPending ? 15f : 12f);
+                Vector3 kDir = DesiredKickDirection();
+                Vector3 kRight = Vector3.Cross(Vector3.up, kDir);
+                Vector3 strikeSpot = pos + kDir * (fwdDist * Mathf.Max(0.8f, transform.lossyScale.y)) + kRight * 0.08f;
+                Vector3 desired = velocity * 0.35f + (strikeSpot - bp) * (passPending ? 18f : 15f);
                 desired.y = 0f;
-                Vector3 nv = Vector3.MoveTowards(flatBv, desired, 44f * Mathf.Lerp(0.75f, 1f, Grip()) * dt);
+                Vector3 nv = Vector3.MoveTowards(flatBv, desired, 52f * Mathf.Lerp(0.75f, 1f, Grip()) * dt);
                 float vy = bp.y > Arena.BallRadius + 0.08f ? Mathf.Min(bv.y, -1.4f) : bv.y;
                 Compat.SetVelocity(ball.Body, new Vector3(nv.x, vy, nv.z));
                 ball.Body.angularVelocity = Vector3.Cross(Vector3.up, nv) / Arena.BallRadius;
@@ -1045,9 +1128,10 @@ namespace Craquez
                 Compat.SetVelocity(ball.Body, new Vector3(nv.x, vy, nv.z));
                 ball.Body.angularVelocity = Vector3.Cross(Vector3.up, nv) / Arena.BallRadius;
 
-                if (!Busy && anim != null)
+                // Só aciona o clipe parado "Dominio" em baixa velocidade; em corrida amortece na passada sem travar as pernas
+                if (!Busy && anim != null && spd < 2.1f && (bp.y > 0.52f || rel.magnitude > 8.0f))
                 {
-                    if (bp.y > 0.52f || (rel.magnitude > 8.0f && spd < 3.2f)) Play("Dominio", 0.06f);
+                    Play("Dominio", 0.06f);
                 }
                 lastTouchAt = now;
                 nextTouchAt = now + 0.18f;
@@ -1092,6 +1176,7 @@ namespace Craquez
                 knockQueued = false;
                 float baseSpd = Mathf.Max(spd, wm * sprintSpeed * 0.85f);
                 float extraK = Random.Range(3.6f, 4.5f) * Mathf.Lerp(1.12f, 1f, grip);
+                if (ball.InPuddle) extraK *= 0.68f;
                 Vector3 vk = wd * (baseSpd + extraK);
                 Compat.SetVelocity(ball.Body, new Vector3(vk.x, Mathf.Min(bv.y, 0.25f), vk.z));
                 ball.Body.angularVelocity = Vector3.Cross(Vector3.up, wd) * (vk.magnitude / Arena.BallRadius) * 0.9f;
@@ -1102,8 +1187,8 @@ namespace Craquez
                 return;
             }
 
-            // Entre um toque e outro da passada, guia suavemente sem travar o rolamento natural na grama
-            if (now < nextTouchAt && !sharpTurn && toIdeal.magnitude < 0.6f)
+            // Entre um toque e outro da passada, guia suavemente sem anular o freio natural das poças d'água
+            if (!ball.InPuddle && now < nextTouchAt && !sharpTurn && toIdeal.magnitude < 0.6f)
             {
                 float guideGain = sprintHeld ? 3.2f : 4.0f;
                 Vector3 guideVel = velocity + toIdeal * guideGain;
@@ -1123,13 +1208,19 @@ namespace Craquez
             bool footReady = fd < Arena.BallRadius + 0.25f || distToControlPt < 0.38f || sharpTurn || now > nextTouchAt + 0.15f || foot == null;
             if (!footReady) return;
 
-            // Toque cadenciado da chuteira na bola: leve impulso à frente que decai naturalmente pelo atrito da grama
+            // Toque cadenciado da chuteira na bola: leve impulso à frente que decai naturalmente pelo atrito da grama (e segura na poça)
             float runAlign = spd > 0.2f ? Mathf.Max(0.25f, Vector3.Dot(velocity.normalized, wd)) : 1f;
             float carrySpeed = Mathf.Max(spd * runAlign, wm * (sprintHeld ? sprintSpeed : jogSpeed) * 0.85f);
             float touchPush = sprintHeld ? Random.Range(0.9f, 1.2f) : Random.Range(0.5f, 0.75f);
             if (sharpTurn) { carrySpeed *= 0.78f; touchPush = 0.7f; }
+            if (ball.InPuddle)
+            {
+                carrySpeed *= 0.74f;
+                touchPush *= 0.65f;
+                if (PuddleField.Instance != null) PuddleField.Instance.FootStep(bp, Mathf.Clamp01(spd / 7f) * 0.8f);
+            }
 
-            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * 2.0f;
+            Vector3 vTouch = wd * (carrySpeed + touchPush) + toIdeal * (ball.InPuddle ? 1.2f : 2.0f);
             vTouch.y = 0f;
             Compat.SetVelocity(ball.Body, new Vector3(vTouch.x, Mathf.Min(bv.y, 0.2f), vTouch.z));
             ball.Body.angularVelocity = Vector3.Cross(Vector3.up, vTouch) / Arena.BallRadius;

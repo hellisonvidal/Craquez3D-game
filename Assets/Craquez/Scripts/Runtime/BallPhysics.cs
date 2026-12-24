@@ -326,16 +326,18 @@ namespace Craquez
                         decel *= Mathf.Lerp(0.6f, 0.4f, depth);   // película d'água: a bola desliza mais
                         break;
                     case Superficie.Poca:
-                        rollFriction = 0.03f;
-                        slideFrictionMult = 1.2f;
-                        angularDamping = Mathf.Exp(-0.12f * dt);
-                        decel += 3.5f * depth;
-                        perMeter = 1.7f * depth;                   // v(x) ≈ v0·e^(-k·x): a água "segura" a bola
+                        rollFriction = 0.08f;
+                        slideFrictionMult = 1.45f;
+                        angularDamping = Mathf.Exp(-7.5f * Mathf.Max(0.25f, depth) * dt);
+                        // arrasto hidrodinâmico forte: freia passes rasteiros e bolas rolando até estancar dentro da poça
+                        decel += 10.5f * depth + 3.4f * depth * sp;
+                        perMeter = 2.8f * depth;
                         splashCooldown -= dt;
-                        if (sp > 0.8f && splashCooldown <= 0f && ws != null)
+                        if (sp > 0.55f && splashCooldown <= 0f && ws != null)
                         {
-                            ws.Splash(Body.position, Mathf.Clamp01(sp / 12f));
-                            splashCooldown = Mathf.Lerp(0.25f, 0.07f, Mathf.Clamp01(sp / 15f));
+                            ws.Splash(Body.position, Mathf.Clamp01(sp / 9.5f));
+                            if (pf != null) pf.FootStep(Body.position, Mathf.Clamp01(sp / 10f) * depth);
+                            splashCooldown = Mathf.Lerp(0.20f, 0.05f, Mathf.Clamp01(sp / 14f));
                         }
                         break;
                 }
@@ -364,14 +366,21 @@ namespace Craquez
 
                     sp = vh.magnitude;
                     float newSp = Mathf.Max(0f, sp - (decel + perMeter * sp * sp) * dt);
-                    Vector3 nh = sp > 1e-5f ? vh * (newSp / sp) : Vector3.zero;
-                    v = new Vector3(nh.x, v.y, nh.z);
-                    Compat.SetVelocity(Body, v);
-                    Body.angularVelocity = w;
-                    if (newSp < 0.03f && Mathf.Abs(v.y) < 0.05f)
+                    // retenção da água: abaixo da velocidade crítica (exceto no instante imediato de um chute), a poça "prende" e para a bola
+                    float puddleStopThr = (surf == Superficie.Poca && Time.time - LastKickTime > 0.14f) ? Mathf.Lerp(0.35f, 1.45f, depth) : 0.03f;
+                    if (newSp < puddleStopThr && Mathf.Abs(v.y) < 0.15f)
                     {
-                        Compat.SetVelocity(Body, new Vector3(0f, v.y, 0f));
+                        if (surf == Superficie.Poca && pf != null && sp > 0.2f)
+                            pf.FootStep(Body.position, 0.45f * depth);
+                        Compat.SetVelocity(Body, new Vector3(0f, Mathf.Min(0f, v.y), 0f));
                         Body.angularVelocity = Vector3.zero;
+                    }
+                    else
+                    {
+                        Vector3 nh = sp > 1e-5f ? vh * (newSp / sp) : Vector3.zero;
+                        v = new Vector3(nh.x, v.y, nh.z);
+                        Compat.SetVelocity(Body, v);
+                        Body.angularVelocity = w;
                     }
                 }
             }
@@ -393,7 +402,7 @@ namespace Craquez
             switch (s)
             {
                 case Superficie.Encharcado: return 0.1f;
-                case Superficie.Poca: return 0.45f;
+                case Superficie.Poca: return 0.58f;
                 default: return Mathf.Lerp(0.55f, 0.32f, wet);
             }
         }
@@ -403,6 +412,7 @@ namespace Craquez
         /// restituição cai com a velocidade de impacto e com a umidade; o atrito no contato troca
         /// velocidade por rotação até o rolamento (backspin freia/"segura", topspin acelera).
         /// No encharcado a película d'água reduz o atrito e a bola sai mais rápida (derrapa).
+        /// Nas poças a água amortece quase todo o quique e rouba grande parte da velocidade horizontal.
         /// </summary>
         Vector3 Bounce(Vector3 v, ref Vector3 w, Superficie s, float depth, float wet)
         {
@@ -411,7 +421,7 @@ namespace Craquez
             e *= Mathf.Lerp(1f, 0.86f, wet) * (bounceTarget / 0.62f);
             float mu = SlideFriction(s, wet);
             if (s == Superficie.Encharcado) e *= 0.85f;
-            if (s == Superficie.Poca) { e = Mathf.Lerp(0.35f, 0.08f, depth); }
+            if (s == Superficie.Poca) { e = Mathf.Lerp(0.24f, 0.03f, depth); }
 
             Vector3 vt = new Vector3(v.x, 0f, v.z);
             Vector3 r = -Vector3.up * Arena.BallRadius;
@@ -426,9 +436,25 @@ namespace Craquez
                 w += Vector3.Cross(r, -d * jt) * 1.5f / (Arena.BallRadius * Arena.BallRadius);
             }
             if (s == Superficie.Encharcado) vt *= 1f + 0.07f * Mathf.Clamp01(vn / 6f); // aquaplanagem: sai "voando" rasteira
+            if (s == Superficie.Poca)
+            {
+                // impacto na lâmina d'água: amortece fortemente o avanço horizontal e a rotação
+                vt *= Mathf.Lerp(0.68f, 0.24f, depth * Mathf.Clamp01(0.35f + vn / 10f));
+                w *= Mathf.Lerp(0.55f, 0.15f, depth);
+                if (vt.magnitude < Mathf.Lerp(0.35f, 1.15f, depth) && e * vn < 0.45f)
+                {
+                    vt = Vector3.zero;
+                    w = Vector3.zero;
+                    e = 0f;
+                }
+            }
 
             var ws = WeatherSystem.Instance;
-            if (s == Superficie.Poca && ws != null && vn > 1.5f) ws.Splash(Body.position, Mathf.Clamp01(vn / 8f));
+            if (s == Superficie.Poca && ws != null && vn > 0.9f)
+            {
+                ws.Splash(Body.position, Mathf.Clamp01(vn / 5.5f));
+                if (PuddleField.Instance != null) PuddleField.Instance.FootStep(Body.position, Mathf.Clamp01(vn / 6f) * depth);
+            }
             if (OnImpact != null && vn > 1.5f) OnImpact(Body.position - Vector3.up * Arena.BallRadius, vn, null);
             return vt + Vector3.up * (e * vn);
         }
