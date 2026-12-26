@@ -61,31 +61,32 @@ namespace Craquez
             rippleSpeed = ripple;
             ripplesPerSecond = ripplesPerSec;
             rng = new System.Random(seed);
-            // áreas encharcadas primeiro (maiores, mais rasas), poças depois (acima das linhas do campo)
-            Place(soaked, soakedCount, 2.2f, 5.0f, sizeScale, soakedMat, 0.007f, 0.6f);
-            Place(puddles, puddleCount, 0.9f, 2.6f, sizeScale, puddleMat, 0.011f, 0.9f);
+            // áreas encharcadas primeiro (maiores, mais rasas), poças depois (acima das linhas do campo, longe da saída de bola)
+            Place(soaked, soakedCount, 2.2f, 5.0f, sizeScale, soakedMat, 0.007f, 0.6f, 4.0f);
+            Place(puddles, puddleCount, 0.9f, 2.6f, sizeScale, puddleMat, 0.011f, 0.9f, 10.6f);
             totalPuddleArea = 0f;
             foreach (var p in puddles) totalPuddleArea += p.areaM2;
         }
 
-        void Place(List<Area> list, int count, float rMin, float rMax, float sizeScale, Material mat, float y, float overlap)
+        void Place(List<Area> list, int count, float rMin, float rMax, float sizeScale, Material mat, float y, float overlap, float centerClearance)
         {
             int attempts = 0;
-            while (list.Count < count && attempts < count * 40)
+            while (list.Count < count && attempts < count * 55)
             {
                 attempts++;
                 Vector2 c;
                 double zone = rng.NextDouble();
-                if (zone < 0.36)
+                if (zone < 0.40)
                 {
                     // grandes áreas e intermediárias dos dois lados do campo (simétrico em -X e +X)
                     float side = rng.NextDouble() < 0.5 ? -1f : 1f;
-                    c = new Vector2(side * L(16f, 49f), L(-23f, 23f));
+                    c = new Vector2(side * L(15f, 49f), L(-23f, 23f));
                 }
                 else if (zone < 0.68)
                 {
-                    // faixa central e círculo de meio-campo (onde passam muitas bolas rasteiras)
-                    c = new Vector2(L(-18f, 18f), L(-25f, 25f));
+                    // faixa de meio-campo por fora do círculo central (evita prender a saída de bola)
+                    float sideZ = rng.NextDouble() < 0.5 ? -1f : 1f;
+                    c = new Vector2(L(-20f, 20f), sideZ * L(12.5f, 27f));
                 }
                 else
                 {
@@ -94,6 +95,8 @@ namespace Craquez
                 }
                 float radius = L(rMin, rMax) * sizeScale;
                 if (rng.NextDouble() < 0.15) radius *= 1.6f;
+                // Mantém o círculo central / saída de bola livre de poças d'água
+                if (centerClearance > 0f && c.magnitude < centerClearance + radius * 1.25f) continue;
                 bool ok = true;
                 foreach (var p in list)
                     if ((p.center - c).magnitude < (p.radius + radius) * overlap) { ok = false; break; }

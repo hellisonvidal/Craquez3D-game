@@ -17,12 +17,12 @@ namespace Craquez
             if (anim == null) return;
             float s = speed / Mathf.Max(0.5f, bodyScale);
             float slowRate = 1f;
-            if (s < 0.08f)
+            if (s < 0.18f)
             {
-                // Parado de verdade: zera na hora para não misturar frações do clipe de caminhada (pés mexendo parados)
+                // Parado de verdade: zera rápido para não misturar frações de caminhada/deslocamento lateral com os pés parados
                 float cur = anim.GetFloat(speedHash);
-                float next = Mathf.MoveTowards(cur, 0f, 14f * Mathf.Max(dt, 0.001f));
-                anim.SetFloat(speedHash, next < 0.02f ? 0f : next);
+                float next = Mathf.MoveTowards(cur, 0f, 18f * Mathf.Max(dt, 0.001f));
+                anim.SetFloat(speedHash, next < 0.03f ? 0f : next);
                 s = 0f;
             }
             else
@@ -69,19 +69,19 @@ namespace Craquez
             float s = Mathf.Sqrt(lat * lat + fwd * fwd);
             float rate = 1f;
 
-            if (s < 0.08f)
+            if (s < 0.18f)
             {
                 float curLat = anim.GetFloat(lateralHash);
                 float curFwd = anim.GetFloat(forwardHash);
-                float nextLat = Mathf.MoveTowards(curLat, 0f, 14f * stepDt);
-                float nextFwd = Mathf.MoveTowards(curFwd, 0f, 14f * stepDt);
-                anim.SetFloat(lateralHash, Mathf.Abs(nextLat) < 0.02f ? 0f : nextLat);
-                anim.SetFloat(forwardHash, Mathf.Abs(nextFwd) < 0.02f ? 0f : nextFwd);
+                float nextLat = Mathf.MoveTowards(curLat, 0f, 18f * stepDt);
+                float nextFwd = Mathf.MoveTowards(curFwd, 0f, 18f * stepDt);
+                anim.SetFloat(lateralHash, Mathf.Abs(nextLat) < 0.03f ? 0f : nextLat);
+                anim.SetFloat(forwardHash, Mathf.Abs(nextFwd) < 0.03f ? 0f : nextFwd);
                 if (speedHash != 0)
                 {
                     float curSpd = anim.GetFloat(speedHash);
-                    float nextSpd = Mathf.MoveTowards(curSpd, 0f, 14f * stepDt);
-                    anim.SetFloat(speedHash, nextSpd < 0.02f ? 0f : nextSpd);
+                    float nextSpd = Mathf.MoveTowards(curSpd, 0f, 18f * stepDt);
+                    anim.SetFloat(speedHash, nextSpd < 0.03f ? 0f : nextSpd);
                 }
             }
             else

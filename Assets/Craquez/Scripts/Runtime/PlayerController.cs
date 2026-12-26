@@ -63,6 +63,8 @@ namespace Craquez
         public float attackDir = 1f;
         [Tooltip("Falso quando outro jogador tem a posse: este não mexe na bola (a partida arbitra a posse).")]
         public bool ballAuthority = true;
+        /// <summary>Verdadeiro em cobranças de bola parada: a bola permanece imóvel na marca até o impacto real do pé.</summary>
+        [NonSerialized] public bool deadBallKick;
         [Tooltip("Na partida ✕/△ são passe/lançamento (tratados pela sessão) e não chutes.")]
         public bool matchControls;
         [Tooltip("Multiplicadores individuais (atributos, cansaço, contusão).")]
@@ -271,7 +273,7 @@ namespace Craquez
             Vector3 d = lookAt - pos; d.y = 0f;
             if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d);
             velocity = Vector3.zero;
-            Charging = false; Charge = 0f; kickPending = false; passPending = false; lockMoveUntil = 0f;
+            Charging = false; Charge = 0f; kickPending = false; passPending = false; lockMoveUntil = 0f; deadBallKick = false;
             fallen = false; hurt = false; fallStartedAt = -1f; hurtGetUpAt = -1f; staggerUntil = 0f; getUpUntil = 0f; slideUntil = 0f;
             if (grounder != null) grounder.grounding = true;
             HasPossession = false;
@@ -372,9 +374,32 @@ namespace Craquez
             if (Time.time < staggerUntil) target = Vector3.zero;
             else if (kickPending)
             {
-                // Posiciona o pé de apoio atrás da bola alinhado com a direção real do chute/passe (sem deslizar para longe)
-                if (ball != null)
+                // Em bola parada com o cobrador já posicionado junto à bola, mantém os pés fixos sem avançar por cima dela
+                if (deadBallKick && ball != null)
                 {
+                    Vector3 dBall = ball.Body.position - transform.position;
+                    dBall.y = 0f;
+                    if (dBall.magnitude < 0.88f)
+                    {
+                        target = Vector3.zero;
+                    }
+                    else
+                    {
+                        float bodySc = Mathf.Max(0.8f, transform.lossyScale.y);
+                        float fwdDist = (passPending ? 0.42f : 0.46f) * bodySc;
+                        Vector3 kickRight = Vector3.Cross(Vector3.up, kickDirNow);
+                        Vector3 bpFlat = new Vector3(ball.Body.position.x, 0f, ball.Body.position.z);
+                        Vector3 plantPos = bpFlat - kickDirNow * fwdDist - kickRight * (0.10f * bodySc);
+                        Vector3 toPlant = plantPos - transform.position;
+                        toPlant.y = 0f;
+                        target = (toPlant.magnitude > 0.05f && toPlant.magnitude < 2.2f)
+                            ? Vector3.ClampMagnitude(toPlant * 9.5f, Mathf.Min(max * 0.65f, 3.6f))
+                            : Vector3.zero;
+                    }
+                }
+                else if (ball != null)
+                {
+                    // Posiciona o pé de apoio atrás da bola alinhado com a direção real do chute/passe (sem deslizar para longe)
                     float bodySc = Mathf.Max(0.8f, transform.lossyScale.y);
                     float fwdDist = (passPending ? 0.38f : 0.44f) * bodySc;
                     Vector3 kickRight = Vector3.Cross(Vector3.up, kickDirNow);
@@ -438,7 +463,7 @@ namespace Craquez
             if (!Sliding && !fallen)
             {
                 velocity = Vector3.MoveTowards(velocity, target, accelRate * dt);
-                if (target.sqrMagnitude < 1e-4f && velocity.sqrMagnitude < 0.0064f)
+                if (target.sqrMagnitude < 1e-4f && velocity.sqrMagnitude < 0.0225f)
                     velocity = Vector3.zero;
             }
 
@@ -778,10 +803,12 @@ namespace Craquez
                 activeKickState = passLofted ? "ChuteColocado" : "ChuteRasteiro";
                 if (ball != null && !ball.Grounded && ball.transform.position.y > 1.35f && BallNearForHeader())
                     activeKickState = "Cabeceio";
-                if (anim != null) anim.CrossFadeInFixedTime(activeKickState, 0.05f, 0, 0f);
+                // Em bola parada com o cobrador já imóvel ao lado da bola, pula o passo inicial do pé de apoio para bater num único toque limpo
+                float startOffset = (deadBallKick && velocity.sqrMagnitude < 0.09f && activeKickState == "ChuteRasteiro") ? 0.16f : 0f;
+                if (anim != null) anim.CrossFadeInFixedTime(activeKickState, startOffset > 0f ? 0.04f : 0.05f, 0, startOffset);
 
                 // a bola só sai quando o pé encosta: o contato é decidido pela animação; este é apenas o limite de segurança
-                float passContact = passLofted ? 0.50f : 0.42f;
+                float passContact = (passLofted ? 0.50f : 0.42f) - startOffset * 0.7f;
                 kickFallbackContactAt = Time.time + passContact;
                 lockMoveUntil = Time.time + passContact + 0.14f;
                 return;
@@ -1067,10 +1094,11 @@ namespace Craquez
             bool recentlyKicked = now - ball.LastKickTime < 0.24f;
             bool controlled = InputEnabled || aiControlled;
 
-            // Preparando chute ou passe: acomoda a bola exatamente à frente da perna de batida na direção do chute
+            // Preparando chute ou passe: em bola rolando acomoda à frente da perna de batida; em bola parada jamais puxa a bola antes do contato!
             if (kickPending && bp.y < 0.95f && distFromRoot < 2.2f)
             {
                 HasPossession = true;
+                if (deadBallKick) return;
                 float fwdDist = passPending ? 0.36f : 0.42f;
                 Vector3 kDir = DesiredKickDirection();
                 Vector3 kRight = Vector3.Cross(Vector3.up, kDir);

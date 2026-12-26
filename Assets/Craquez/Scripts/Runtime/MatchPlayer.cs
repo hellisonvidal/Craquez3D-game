@@ -438,11 +438,26 @@ namespace Craquez
                     Acao = "Correndo para escanteio";
                     return;
                 }
+                if (r.tipo == MatchSession.TipoReinicio.Saida && r.takerArrived)
+                {
+                    Stop();
+                    pc.aiFace = false;
+                    Acao = "Saída de bola";
+                    return;
+                }
+                if (r.tipo == MatchSession.TipoReinicio.Lateral && r.takerArrived)
+                {
+                    Stop();
+                    pc.aiFace = false;
+                    Acao = "Lateral";
+                    return;
+                }
                 if (r.tipo == MatchSession.TipoReinicio.Escanteio)
                 {
                     if (r.takerArrived)
                     {
                         Stop();
+                        pc.aiFace = false;
                         Acao = "Escanteio";
                         return;
                     }

@@ -326,12 +326,12 @@ namespace Craquez
                         decel *= Mathf.Lerp(0.6f, 0.4f, depth);   // película d'água: a bola desliza mais
                         break;
                     case Superficie.Poca:
-                        rollFriction = 0.08f;
-                        slideFrictionMult = 1.45f;
-                        angularDamping = Mathf.Exp(-7.5f * Mathf.Max(0.25f, depth) * dt);
-                        // arrasto hidrodinâmico forte: freia passes rasteiros e bolas rolando até estancar dentro da poça
-                        decel += 10.5f * depth + 3.4f * depth * sp;
-                        perMeter = 2.8f * depth;
+                        rollFriction = 0.06f;
+                        slideFrictionMult = 1.35f;
+                        angularDamping = Mathf.Exp(-6.5f * Mathf.Max(0.25f, depth) * dt);
+                        // arrasto hidrodinâmico calibrado: freia bolas rolando até parar na poça sem colar passes recém-batidos
+                        decel += 6.2f * depth + 1.9f * depth * sp;
+                        perMeter = 1.35f * depth;
                         splashCooldown -= dt;
                         if (sp > 0.55f && splashCooldown <= 0f && ws != null)
                         {
@@ -366,8 +366,8 @@ namespace Craquez
 
                     sp = vh.magnitude;
                     float newSp = Mathf.Max(0f, sp - (decel + perMeter * sp * sp) * dt);
-                    // retenção da água: abaixo da velocidade crítica (exceto no instante imediato de um chute), a poça "prende" e para a bola
-                    float puddleStopThr = (surf == Superficie.Poca && Time.time - LastKickTime > 0.14f) ? Mathf.Lerp(0.35f, 1.45f, depth) : 0.03f;
+                    // retenção da água: abaixo da velocidade crítica (após sair do pé do batedor), a poça prende e para a bola
+                    float puddleStopThr = (surf == Superficie.Poca && Time.time - LastKickTime > 0.28f) ? Mathf.Lerp(0.24f, 0.85f, depth) : 0.03f;
                     if (newSp < puddleStopThr && Mathf.Abs(v.y) < 0.15f)
                     {
                         if (surf == Superficie.Poca && pf != null && sp > 0.2f)

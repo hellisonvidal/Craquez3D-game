@@ -729,8 +729,8 @@ namespace Craquez.EditorTools
             ac.AddParameter("Angle", AnimatorControllerParameterType.Float);
             var sm = ac.layers[0].stateMachine;
 
-            // Locomoção 2D 100% Mixamo: frente (Andar/Trote/Correr/Disparada), lados (DeslocarEsq/Dir) e costas (Recuar)
-            var idle = Clip("Jogador", "Idle") ?? Clip("Jogador/Jogadas", "Parado");
+            // Locomoção 2D: postura parada firme (pés plantados, leve respiração) + frente/lados/costas Mixamo
+            var idle = Clip("Jogador/Jogadas", "Parado") ?? Clip("Jogador", "Idle");
             var walk = Clip("Jogador", "Andar");
             var jog = Clip("Jogador", "Trote");
             var run = Clip("Jogador", "Correr");
@@ -826,7 +826,7 @@ namespace Craquez.EditorTools
             bt.blendParameter = "Lateral";
             bt.blendParameterY = "Forward";
             bt.useAutomaticThresholds = false;
-            var idle = Clip("Jogador", "Idle") ?? Clip("Jogador/Jogadas", "Parado");
+            var idle = Clip("Jogador/Jogadas", "Parado") ?? Clip("Jogador", "Idle");
             var walk = Clip("Jogador", "Andar");
             var jog = Clip("Jogador", "Trote");
             var sprint = Clip("Jogador", "Correr");
