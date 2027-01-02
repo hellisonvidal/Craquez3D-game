@@ -2,6 +2,9 @@
 
 Formato: [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão do app vem do arquivo `VERSION`.
 
+## [1.30.1] — 2027-01-02
+- **Correção de compilação URP (`CS0200`):** removida a atribuição direta às propriedades somente leitura `cascade2Split` e `cascade4Split` de `UniversalRenderPipelineAsset` em `GameSettings.Aplicar()`, passando a gravar `m_Cascade2Split` e `m_Cascade4Split` diretamente via `SerializedObject` em `CraquezSetup.SetupUrp()`.
+
 ## [1.30.0] — 2027-01-02
 - **Tiro de meta conforme a Regra 16 da IFAB (sem uso das mãos e adversários fora da área):** a bola agora inicia diretamente posicionada sobre o gramado da pequena área (`forbidHands = true` em `GoalkeeperAI.TakeGoalKick`, sem o goleiro carregar ou depositar a bola com as mãos e sem soltar `Phase` prematuramente para `Fase.Jogo` antes do chute), preservando a isenção de impedimento (Regra 11.3) e mantendo todos os jogadores adversários (IA e usuário) obrigatoriamente fora da grande área (`> 16,5 m`) até a bola ser efetivamente chutada em jogo.
 - **Fim do sombreamento preto no topo dos gols e malha detalhada das traves/redes:** corrigida a orientação invertida dos triângulos e normais de `RedeTeto`, `RedeFundo` e `RedeLateralD` em `GoalNet` (que apontavam para baixo/dentro e escureciam sob a luz solar), ancorado o teto da rede abaixo da crista do travessão sem auto-sombreamento (`ShadowCastingMode.Off`), e reconstruída toda a estrutura dos gols com tubos suaves de 28 segmentos, juntas esféricas nos ângulos superiores (sem Z-fighting) e painéis de rede deformáveis de alta densidade.

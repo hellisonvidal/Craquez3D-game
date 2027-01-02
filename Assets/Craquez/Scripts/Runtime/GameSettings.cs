@@ -273,8 +273,6 @@ namespace Craquez
                 urp.msaaSampleCount = q == QualidadeGrafica.Baixa ? 1 : (q == QualidadeGrafica.Media ? 2 : 4);
                 urp.shadowDistance = q == QualidadeGrafica.Baixa ? 72f : (q == QualidadeGrafica.Media ? 106f : 138f);
                 urp.shadowCascadeCount = q == QualidadeGrafica.Baixa ? 1 : (q == QualidadeGrafica.Media ? 2 : 4);
-                urp.cascade2Split = 0.24f;
-                urp.cascade4Split = new Vector3(0.065f, 0.19f, 0.45f);
                 urp.shadowDepthBias = 0.80f;
                 urp.shadowNormalBias = 0.75f;
             }

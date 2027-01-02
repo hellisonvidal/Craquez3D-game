@@ -309,12 +309,14 @@ namespace Craquez.EditorTools
             asset.renderScale = 1f;
             asset.shadowDistance = 138f;
             asset.shadowCascadeCount = 4;
-            asset.cascade2Split = 0.24f;
-            asset.cascade4Split = new Vector3(0.065f, 0.19f, 0.45f);
             asset.shadowDepthBias = 0.80f;
             asset.shadowNormalBias = 0.75f;
-            // supportsSoftShadows, mainLightShadowmapResolution e sombras de luzes adicionais são somente leitura no URP 14/17: grava os campos serializados
+            // supportsSoftShadows, splits de cascata e resoluções de shadow map são somente leitura no URP 14/17: grava os campos serializados
             var so = new SerializedObject(asset);
+            var c2 = so.FindProperty("m_Cascade2Split");
+            if (c2 != null) { c2.floatValue = 0.24f; }
+            var c4 = so.FindProperty("m_Cascade4Split");
+            if (c4 != null) { c4.vector3Value = new Vector3(0.065f, 0.19f, 0.45f); }
             var soft = so.FindProperty("m_SoftShadowsSupported");
             if (soft != null) { soft.boolValue = true; }
             var shadowRes = so.FindProperty("m_MainLightShadowmapResolution");
