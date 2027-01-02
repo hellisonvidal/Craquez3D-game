@@ -258,7 +258,7 @@ namespace Craquez
 
         static int baseW, baseH;
 
-        /// <summary>Aplica qualidade gráfica e volume (chamado na inicialização e ao mudar).</summary>
+        /// <summary>Aplica qualidade gráfica, mapa de sombras e volume (chamado na inicialização e ao mudar).</summary>
         public static void Aplicar()
         {
             AudioListener.volume = Volume;
@@ -269,7 +269,15 @@ namespace Craquez
             QualitySettings.anisotropicFiltering = q == QualidadeGrafica.Baixa ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
+            {
                 urp.msaaSampleCount = q == QualidadeGrafica.Baixa ? 1 : (q == QualidadeGrafica.Media ? 2 : 4);
+                urp.shadowDistance = q == QualidadeGrafica.Baixa ? 72f : (q == QualidadeGrafica.Media ? 106f : 138f);
+                urp.shadowCascadeCount = q == QualidadeGrafica.Baixa ? 1 : (q == QualidadeGrafica.Media ? 2 : 4);
+                urp.cascade2Split = 0.24f;
+                urp.cascade4Split = new Vector3(0.065f, 0.19f, 0.45f);
+                urp.shadowDepthBias = 0.80f;
+                urp.shadowNormalBias = 0.75f;
+            }
             if (Platform.IsTv)
             {
                 // TV (Google TV / Android TV 4K): mantém a tela na resolução nativa (menus e placar nítidos em 4K)
@@ -285,7 +293,16 @@ namespace Craquez
                 Screen.SetResolution(Mathf.RoundToInt(baseW * s), Mathf.RoundToInt(baseH * s), true);
             }
             if (RenderSettings.sun != null)
-                RenderSettings.sun.shadows = q == QualidadeGrafica.Baixa ? LightShadows.None : (q == QualidadeGrafica.Media ? LightShadows.Hard : LightShadows.Soft);
+            {
+                RenderSettings.sun.shadows = q == QualidadeGrafica.Baixa ? LightShadows.Hard : LightShadows.Soft;
+                RenderSettings.sun.shadowBias = 0.022f;
+                RenderSettings.sun.shadowNormalBias = 0.35f;
+                RenderSettings.sun.shadowNearPlane = 0.15f;
+            }
+            if (WeatherSystem.Instance != null)
+                WeatherSystem.Instance.RefreshShadowMaps();
+            if (InstancedGrassField.Instance != null)
+                InstancedGrassField.Instance.InvalidateGrid();
         }
 
         /// <summary>Multiplicador da densidade de chuva/partículas.</summary>

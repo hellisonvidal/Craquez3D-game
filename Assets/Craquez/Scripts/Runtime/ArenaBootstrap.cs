@@ -75,6 +75,8 @@ namespace Craquez
             Renderer[] grassRenderers;
             PitchBuilder.Build(world, gl, gd, lines, out grassRenderers);
             // partes "decorativas" protegidas: um erro aqui não pode impedir o jogo de abrir
+            Safe("cenário externo", () => StadiumSurroundings.Build(world, gd, post));
+            Safe("grama instanciada", () => InstancedGrassField.Build(world, mainCamera, gl, gd));
             Safe("gols", () =>
             {
                 GoalNet.Build(world, "GolTreino", new Vector3(Arena.HalfLength - PitchBuilder.LineWidth * 0.5f, 0f, 0f), 0f, post, net);
@@ -137,6 +139,7 @@ namespace Craquez
             CollectCharacterMaterials(keeperGo, weather.characterMaterials);
             CollectCharacterMaterials(ballGo, weather.characterMaterials);
             Safe("clima", () => weather.Build());
+            Safe("qualidade e sombras", () => GameSettings.Aplicar());
 
             // câmera
             var rig = mainCamera.GetComponent<CameraRig>();

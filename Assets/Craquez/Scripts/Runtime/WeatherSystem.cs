@@ -43,10 +43,10 @@ namespace Craquez
                 case Clima.Sol:
                     return new Perfil
                     {
-                        sunIntensity = 1.7f, sunColor = new Color(1f, 0.95f, 0.86f), sunPitch = 47f, shadowStrength = 1f,
+                        sunIntensity = 1.7f, sunColor = new Color(1f, 0.95f, 0.86f), sunPitch = 47f, shadowStrength = 0.96f,
                         ambientSky = new Color(0.56f, 0.66f, 0.82f), ambientEquator = new Color(0.46f, 0.49f, 0.45f), ambientGround = new Color(0.2f, 0.21f, 0.16f),
                         fogDensity = 0.0012f, fogColor = new Color(0.68f, 0.78f, 0.9f),
-                        skyTint = new Color(0.5f, 0.55f, 0.62f), skyExposure = 1.25f, atmosphere = 1.0f, skyGround = new Color(0.37f, 0.35f, 0.33f),
+                        skyTint = new Color(0.5f, 0.55f, 0.62f), skyExposure = 1.25f, atmosphere = 1.0f, skyGround = new Color(0.27f, 0.38f, 0.24f),
                         clouds = 0.22f, rainRate = 0f, rainSpeed = 0f,
                         windBase = 1.0f, windGust = 1.4f, rollDecel = 1.15f, bounce = 0.62f,
                         puddles = 0, soakedAreas = 0, puddleDepth = 0f, puddleSize = 1f, rippleSpeed = 0f, ripplesPerSecond = 0f, wetness = 0f,
@@ -56,10 +56,10 @@ namespace Craquez
                 case Clima.Chuva:
                     return new Perfil
                     {
-                        sunIntensity = 1.0f, sunColor = new Color(0.86f, 0.9f, 0.98f), sunPitch = 58f, shadowStrength = 0.5f,
+                        sunIntensity = 1.0f, sunColor = new Color(0.86f, 0.9f, 0.98f), sunPitch = 58f, shadowStrength = 0.68f,
                         ambientSky = new Color(0.6f, 0.66f, 0.76f), ambientEquator = new Color(0.47f, 0.5f, 0.54f), ambientGround = new Color(0.22f, 0.23f, 0.22f),
                         fogDensity = 0.0045f, fogColor = new Color(0.58f, 0.62f, 0.67f),
-                        skyTint = new Color(0.42f, 0.46f, 0.52f), skyExposure = 1.0f, atmosphere = 0.9f, skyGround = new Color(0.36f, 0.37f, 0.39f),
+                        skyTint = new Color(0.42f, 0.46f, 0.52f), skyExposure = 1.0f, atmosphere = 0.9f, skyGround = new Color(0.25f, 0.32f, 0.29f),
                         clouds = 0.85f, rainRate = 4500f, rainSpeed = 15f,
                         windBase = 4.5f, windGust = 3f, rollDecel = 0.85f, bounce = 0.52f,
                         puddles = 14, soakedAreas = 10, puddleDepth = 0.65f, puddleSize = 1f, rippleSpeed = 0.06f, ripplesPerSecond = 70f, wetness = 0.7f,
@@ -69,10 +69,10 @@ namespace Craquez
                 default:
                     return new Perfil
                     {
-                        sunIntensity = 0.48f, sunColor = new Color(0.68f, 0.75f, 0.90f), sunPitch = 62f, shadowStrength = 0.26f,
+                        sunIntensity = 0.48f, sunColor = new Color(0.68f, 0.75f, 0.90f), sunPitch = 62f, shadowStrength = 0.50f,
                         ambientSky = new Color(0.42f, 0.47f, 0.58f), ambientEquator = new Color(0.33f, 0.36f, 0.43f), ambientGround = new Color(0.15f, 0.16f, 0.18f),
                         fogDensity = 0.0088f, fogColor = new Color(0.34f, 0.38f, 0.46f),
-                        skyTint = new Color(0.26f, 0.30f, 0.39f), skyExposure = 0.62f, atmosphere = 0.78f, skyGround = new Color(0.20f, 0.21f, 0.25f),
+                        skyTint = new Color(0.26f, 0.30f, 0.39f), skyExposure = 0.62f, atmosphere = 0.78f, skyGround = new Color(0.16f, 0.21f, 0.22f),
                         clouds = 1f, rainRate = 12000f, rainSpeed = 21f,
                         windBase = 12.0f, windGust = 8.0f, rollDecel = 1.05f, bounce = 0.40f,
                         puddles = 34, soakedAreas = 22, puddleDepth = 1f, puddleSize = 1.48f, rippleSpeed = 0.16f, ripplesPerSecond = 240f, wetness = 1f,
@@ -143,6 +143,13 @@ namespace Craquez
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
 
+            if (sun != null)
+            {
+                sun.shadowBias = 0.022f;
+                sun.shadowNormalBias = 0.35f;
+                sun.shadowNearPlane = 0.15f;
+            }
+
             rain = CreateRain();
             groundSplash = CreateGroundSplash();
             droplets = CreateDroplets();
@@ -170,13 +177,53 @@ namespace Craquez
                 go.transform.LookAt(new Vector3(t.x * 0.45f, 0f, t.z * 0.2f));
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Spot;
-                l.range = 160f;
-                l.spotAngle = 70f;
-                l.innerSpotAngle = 40f;
+                l.range = 165f;
+                l.spotAngle = 72f;
+                l.innerSpotAngle = 42f;
                 l.color = new Color(1f, 0.97f, 0.9f);
+                l.shadowBias = 0.03f;
+                l.shadowNormalBias = 0.40f;
+                l.shadowNearPlane = 0.5f;
                 l.shadows = LightShadows.None;
                 l.enabled = false;
                 floods.Add(l);
+            }
+        }
+
+        /// <summary>Atualiza mapas de sombra do sol e dos refletores conforme o clima e a qualidade gráfica.</summary>
+        public void RefreshShadowMaps()
+        {
+            var q = GameSettings.Qualidade;
+            if (sun != null)
+            {
+                sun.shadows = q == QualidadeGrafica.Baixa ? LightShadows.Hard : LightShadows.Soft;
+                sun.shadowBias = 0.022f;
+                sun.shadowNormalBias = 0.35f;
+                sun.shadowNearPlane = 0.15f;
+                if (P != null) sun.shadowStrength = P.shadowStrength;
+            }
+
+            bool useFloods = P != null && P.floodlights > 0f;
+            float floodShadowStr = Current == Clima.Tempestade ? 0.62f : 0.44f;
+            for (int i = 0; i < floods.Count; i++)
+            {
+                var l = floods[i];
+                if (l == null) continue;
+                if (!useFloods || q == QualidadeGrafica.Baixa)
+                {
+                    l.shadows = LightShadows.None;
+                }
+                else if (q == QualidadeGrafica.Media)
+                {
+                    // Duas torres diagonais opostas projetam sombras cruzadas de estádio com metade do custo no atlas
+                    l.shadows = (i == 0 || i == 3) ? LightShadows.Hard : LightShadows.None;
+                    l.shadowStrength = floodShadowStr;
+                }
+                else
+                {
+                    l.shadows = LightShadows.Soft;
+                    l.shadowStrength = floodShadowStr;
+                }
             }
         }
 
@@ -222,6 +269,7 @@ namespace Craquez
 
             // refletores: o URP usa queda física (1/d²); a ~70 m do campo precisamos de intensidade alta
             foreach (var l in floods) { l.enabled = p.floodlights > 0f; l.intensity = p.floodlights * 1800f; }
+            RefreshShadowMaps();
 
             // começa já bem encharcado na Tempestade e vai molhando na chuva comum
             wetLevel = c == Clima.Tempestade ? 0.92f : (p.rainRate > 0f ? 0.60f : 1f);
@@ -233,6 +281,14 @@ namespace Craquez
 
             if (puddleField != null)
                 puddleField.Generate(p.puddles, p.soakedAreas, p.puddleDepth, p.puddleSize, p.rippleSpeed, p.ripplesPerSecond, UnityEngine.Random.Range(0, 100000));
+
+            if (StadiumSurroundings.Instance != null)
+                StadiumSurroundings.Instance.ApplyWeather(c, p.floodlights);
+            if (InstancedGrassField.Instance != null)
+            {
+                InstancedGrassField.Instance.SyncMaterials();
+                InstancedGrassField.Instance.InvalidateGrid();
+            }
 
             if (postProcessRoot != null)
                 foreach (Transform t in postProcessRoot) t.gameObject.SetActive(t.name == p.postProcess);
@@ -264,6 +320,8 @@ namespace Craquez
                 m.SetColor("_BaseColor", new Color(b.r * k, b.g * k, b.b * k, 1f));
                 m.SetFloat("_Smoothness", Mathf.Lerp(0.12f, 0.36f, w)); // brilho molhado sem "estourar" nos refletores
             }
+            if (InstancedGrassField.Instance != null)
+                InstancedGrassField.Instance.SyncMaterials();
             foreach (var m in characterMaterials) ApplyWetCharacter(m, w);
         }
 

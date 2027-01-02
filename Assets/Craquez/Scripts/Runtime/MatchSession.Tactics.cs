@@ -554,16 +554,20 @@ namespace Craquez
                     }
                 case TipoReinicio.TiroDeMeta:
                     {
-                        // Regra 16 atual: companheiros podem receber dentro da própria área; adversários ficam fora da grande área até o toque
+                        // Regra 16 IFAB: companheiros podem receber dentro da própria área; TODOS os adversários devem aguardar fora da grande área (> 16,5 m) até a bola entrar em jogo
                         if (attacking && (m.funcao == Funcao.Zagueiro || m.funcao == Funcao.Lateral))
                         {
                             float sideZ = Mathf.Sign(m.slot.z == 0f ? 1f : -m.slot.z * t.attackDir) * (m.funcao == Funcao.Zagueiro ? 11f : 22f);
                             p = t.OwnGoal + t.Forward * (m.funcao == Funcao.Zagueiro ? 10.5f : 18f) + new Vector3(0f, 0f, sideZ);
                         }
-                        else if (!attacking && InPenaltyArea(p, r.time))
+                        else if (!attacking)
                         {
-                            float safeX = (Arena.HalfLength - 17.5f) * Mathf.Sign(r.time.OwnGoal.x);
-                            p = new Vector3(safeX, 0f, p.z);
+                            float goalX = r.time.OwnGoal.x;
+                            if (Mathf.Abs(p.x - goalX) < 20.5f && Mathf.Abs(p.z) < 22.0f)
+                            {
+                                float safeX = (Arena.HalfLength - 20.5f) * Mathf.Sign(goalX);
+                                p = new Vector3(safeX, 0f, p.z);
+                            }
                         }
                         break;
                     }

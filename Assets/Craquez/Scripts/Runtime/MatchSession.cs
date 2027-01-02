@@ -1085,10 +1085,13 @@ namespace Craquez
             {
                 Vector3 spot = Flat(r.spot);
                 float minDist = r.tipo == TipoReinicio.Lateral ? 2.2f : (r.tipo == TipoReinicio.BolaAoChao ? 4.15f : 9.15f);
-                if (r.tipo == TipoReinicio.TiroDeMeta && InPenaltyArea(p, r.time))
+                if (r.tipo == TipoReinicio.TiroDeMeta)
                 {
-                    p.x = (Arena.HalfLength - 16.9f) * Mathf.Sign(r.time.OwnGoal.x);
-                    changed = true;
+                    if (Mathf.Abs(p.x - r.time.OwnGoal.x) < 17.6f && Mathf.Abs(p.z) < 20.8f)
+                    {
+                        p.x = (Arena.HalfLength - 17.6f) * Mathf.Sign(r.time.OwnGoal.x);
+                        changed = true;
+                    }
                 }
                 else
                 {
@@ -1568,8 +1571,7 @@ namespace Craquez
                     LastToucher = keeperReleaser;
                     LastPossession = keeperReleaser.time;
                     deliberateFootPassTeam = null;
-                    if (Phase == Fase.BolaParada && Restart != null && Restart.tipo == TipoReinicio.TiroDeMeta) { restartKickExempt = true; ResumePlay(); }
-                    else SnapshotOffside(keeperReleaser);
+                    if (Phase == Fase.Jogo) SnapshotOffside(keeperReleaser);
                 }
             }
         }
@@ -2333,7 +2335,7 @@ namespace Craquez
                 spot.x = Mathf.Clamp(spot.x, -Arena.HalfLength + 0.4f, Arena.HalfLength - 0.4f);
                 spot.z = Mathf.Clamp(spot.z, -Arena.HalfWidth + 0.4f, Arena.HalfWidth - 0.4f);
             }
-            bool retrieveBall = !kickoffTeleport && (tipo == TipoReinicio.Lateral || tipo == TipoReinicio.Escanteio || tipo == TipoReinicio.TiroDeMeta);
+            bool retrieveBall = !kickoffTeleport && (tipo == TipoReinicio.Lateral || tipo == TipoReinicio.Escanteio);
             Vector3 looseSpot = ClampLooseBallOutPos(rawBallBefore);
 
             Restart = new Reinicio
@@ -2363,14 +2365,23 @@ namespace Craquez
                 Restart.spot = new Vector3(gp.x, Arena.BallRadius, gp.z);
                 Restart.taker = team.goleiroInfo;
                 Restart.aim = gp + team.Forward * 30f;
-                if (ball != null && retrieveBall)
+                Restart.etapa = EtapaReinicio.Pronto;
+                if (ball != null) ball.PlaceAt(Restart.spot);
+
+                // Regra 16 IFAB: retira imediatamente qualquer adversário que tenha ficado dentro da grande área após a finalização
+                float goalX = team.OwnGoal.x;
+                float safeX = (Arena.HalfLength - 19.5f) * Mathf.Sign(goalX);
+                foreach (var m in all)
                 {
-                    ball.PlaceAt(looseSpot);
-                    ball.Deflect(new Vector3(rawVelBefore.x, 0f, rawVelBefore.z) * 0.22f, Vector3.zero);
+                    if (m == null || m.pc == null || !m.Disponivel || m.time == team) continue;
+                    if (Mathf.Abs(m.Pos.x - goalX) < 17.5f && Mathf.Abs(m.Pos.z) < 21.0f)
+                    {
+                        Vector3 outPos = new Vector3(safeX, 0f, Mathf.Clamp(m.Pos.z, -20f, 20f));
+                        m.pc.Teleport(outPos, Restart.spot);
+                    }
                 }
-                team.goleiro.TakeGoalKick(gp, retrieveBall);
-                if (retrieveBall && cameraRig != null && team.goleiro != null)
-                    cameraRig.player = team.goleiro.transform;
+
+                team.goleiro.TakeGoalKick(gp, false);
                 return;
             }
 
@@ -2486,7 +2497,7 @@ namespace Craquez
                 }
             }
 
-            // Tiro de meta: o goleiro busca a bola, deposita na pequena área e bate com os pés via GoalkeeperAI.TakeGoalKick
+            // Tiro de meta: bola no gramado da pequena área, adversários obrigatoriamente fora da grande área até o chute do goleiro (Regra 16 IFAB)
             if (r.tipo == TipoReinicio.TiroDeMeta)
             {
                 var gk = r.time != null ? r.time.goleiro : null;
@@ -2495,7 +2506,24 @@ namespace Craquez
                     r.etapa = EtapaReinicio.Pronto;
                     if (cameraRig != null && Human != null) cameraRig.player = Human.transform;
                 }
-                if (Time.time - r.start > 11.2f) ResumePlay();
+                if (r.time != null)
+                {
+                    float goalX = r.time.OwnGoal.x;
+                    float minOutX = (Arena.HalfLength - 17.6f) * Mathf.Sign(goalX);
+                    foreach (var m in all)
+                    {
+                        if (m == null || m.pc == null || !m.Disponivel || m.time == r.time) continue;
+                        Vector3 pos = m.Pos;
+                        if (Mathf.Abs(pos.x - goalX) < 17.5f && Mathf.Abs(pos.z) < 20.8f)
+                        {
+                            pos.x = minOutX;
+                            pos.y = 0f;
+                            m.transform.position = pos;
+                            m.pc.aiMoveWorld = Vector3.zero;
+                        }
+                    }
+                }
+                if (Time.time - r.start > 14.5f) ResumePlay();
                 return;
             }
 

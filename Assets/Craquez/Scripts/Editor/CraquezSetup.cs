@@ -307,14 +307,22 @@ namespace Craquez.EditorTools
             asset.supportsHDR = true;
             asset.msaaSampleCount = 4;
             asset.renderScale = 1f;
-            asset.shadowDistance = 88f;
+            asset.shadowDistance = 138f;
             asset.shadowCascadeCount = 4;
-            // supportsSoftShadows e mainLightShadowmapResolution são somente leitura no URP 14/17: grava os campos serializados
+            asset.cascade2Split = 0.24f;
+            asset.cascade4Split = new Vector3(0.065f, 0.19f, 0.45f);
+            asset.shadowDepthBias = 0.80f;
+            asset.shadowNormalBias = 0.75f;
+            // supportsSoftShadows, mainLightShadowmapResolution e sombras de luzes adicionais são somente leitura no URP 14/17: grava os campos serializados
             var so = new SerializedObject(asset);
             var soft = so.FindProperty("m_SoftShadowsSupported");
             if (soft != null) { soft.boolValue = true; }
             var shadowRes = so.FindProperty("m_MainLightShadowmapResolution");
-            if (shadowRes != null) { shadowRes.intValue = 2048; }
+            if (shadowRes != null) { shadowRes.intValue = 4096; }
+            var addShadows = so.FindProperty("m_AdditionalLightsShadowsSupported");
+            if (addShadows != null) { addShadows.boolValue = true; }
+            var addShadowRes = so.FindProperty("m_AdditionalLightsShadowmapResolution");
+            if (addShadowRes != null) { addShadowRes.intValue = 2048; }
             so.ApplyModifiedPropertiesWithoutUndo();
             asset.maxAdditionalLightsCount = 4;
             asset.supportsCameraDepthTexture = false;
@@ -415,9 +423,15 @@ namespace Craquez.EditorTools
             d["Bola"] = Lit("Bola", T("Bola_Albedo"), T("Bola_Normal"), T("Bola_MetallicSmoothness"), Color.white, 0.96f, 0f, 0.88f);
             d["Estadio"] = Lit("Estadio", T("Estadio_Albedo"), T("Estadio_Normal"), T("Estadio_MetallicSmoothness"), Color.white, 0.42f, 0f, 0.85f);
             d["GramaClara"] = Lit("GramaClara", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.93f, 1f, 0.91f), 0.14f, 0f, 0.78f);
+            d["GramaClara"].enableInstancing = true;
+            EditorUtility.SetDirty(d["GramaClara"]);
             d["GramaEscura"] = Lit("GramaEscura", T("Grama_Albedo"), T("Grama_Normal"), null, new Color(0.77f, 0.88f, 0.73f), 0.14f, 0f, 0.78f);
+            d["GramaEscura"].enableInstancing = true;
+            EditorUtility.SetDirty(d["GramaEscura"]);
             d["Linhas"] = Lit("Linhas", null, null, null, new Color(0.95f, 0.95f, 0.93f), 0.25f);
             d["Trave"] = Lit("Trave", null, null, null, new Color(0.97f, 0.97f, 0.97f), 0.74f, 0.06f);
+            d["Trave"].enableInstancing = true;
+            EditorUtility.SetDirty(d["Trave"]);
 
             var rede = Lit("Rede", T("Rede"), null, null, new Color(0.97f, 0.98f, 1f, 1f), 0.26f);
             rede.SetTextureScale("_BaseMap", new Vector2(1.08f, 1.08f));
@@ -1204,6 +1218,9 @@ namespace Craquez.EditorTools
             sun.type = LightType.Directional;
             sun.intensity = 1.7f;
             sun.shadows = LightShadows.Soft;
+            sun.shadowBias = 0.022f;
+            sun.shadowNormalBias = 0.35f;
+            sun.shadowNearPlane = 0.15f;
             sun.color = new Color(1f, 0.95f, 0.86f);
             sunGo.transform.rotation = Quaternion.Euler(47f, -32f, 0f);
 
@@ -1459,7 +1476,7 @@ namespace Craquez.EditorTools
     [InitializeOnLoad]
     static class CraquezAutoSetup
     {
-        const int SetupSchema = 6;
+        const int SetupSchema = 7;
 
         static string Key() { return "craquez.setup.stamp." + Application.dataPath.GetHashCode(); }
         static string Stamp() { return CraquezSetup.ReadVersion() + "#" + SetupSchema; }
